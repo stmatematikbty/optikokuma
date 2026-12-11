@@ -1,0 +1,2622 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>OptikOkur — Çok Sınıflı &amp; Çok Sınavlı Optik Okuyucu</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tab-btn.active {
+      background-color: #1d4ed8;
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(29, 78, 216, 0.28);
+    }
+    .bubble-key-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 9999px;
+      border: 1.5px solid #cbd5e1;
+      font-weight: 700;
+      font-size: 0.85rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.12s ease;
+      background: #ffffff;
+      color: #475569;
+    }
+    .bubble-key-btn:hover {
+      border-color: #2563eb;
+      color: #1d4ed8;
+    }
+    .bubble-key-btn.selected {
+      background-color: #1d4ed8;
+      border-color: #1d4ed8;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(29, 78, 216, 0.35);
+    }
+    .camera-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      max-height: 480px;
+      background: #0f172a;
+      border-radius: 1rem;
+      overflow: hidden;
+    }
+    .camera-stage video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .guide-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .guide-frame {
+      width: 74%;
+      aspect-ratio: 900 / 1100;
+      max-height: 86%;
+      border: 2px dashed rgba(255, 255, 255, 0.72);
+      border-radius: 6px;
+      position: relative;
+      box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.42);
+    }
+    .guide-corner {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      border: 3px solid #22c55e;
+      background: rgba(34, 197, 94, 0.16);
+    }
+    .gc-tl { top: -12px; left: -12px; }
+    .gc-tr { top: -12px; right: -12px; }
+    .gc-br { bottom: -12px; right: -12px; }
+    .gc-bl { bottom: -12px; left: -12px; }
+
+    /* Printable Optical Form Styles */
+    .print-sheet-dual {
+      display: grid;
+      grid-template-columns: 1fr 18px 1fr;
+      gap: 0;
+      background: #ffffff;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid #e2e8f0;
+    }
+    .print-sheet-single {
+      max-width: 520px;
+      margin: 0 auto;
+      background: #ffffff;
+      padding: 16px;
+      border-radius: 12px;
+      border: 1px solid #e2e8f0;
+    }
+    .cut-divider {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .cut-divider::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      border-left: 1.5px dashed #94a3b8;
+    }
+
+    @media print {
+      body * { visibility: hidden !important; }
+      #print-area, #print-area * { visibility: visible !important; }
+      #print-area {
+        position: fixed !important;
+        inset: 0 !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 6mm !important;
+        border: none !important;
+        box-shadow: none !important;
+        background: #ffffff !important;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top App Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+    <div class="max-w-5xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-blue-700 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="scan-line" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 leading-tight">OptikOkur</h1>
+          <p class="text-[11px] text-slate-500 font-medium leading-none">20 Soruluk Çok Sınıflı &amp; Çok Sınavlı OMR</p>
+        </div>
+      </div>
+
+      <!-- Active Class + Active Exam Quick Switchers -->
+      <div class="flex flex-wrap items-center gap-1.5">
+        <div class="flex items-center gap-1.5 bg-blue-50 border border-blue-200 rounded-xl px-2.5 py-1.5">
+          <span class="text-[11px] font-semibold text-blue-700">Sınıf:</span>
+          <select id="activeClassSelect" class="bg-transparent text-xs sm:text-sm font-bold text-blue-950 focus:outline-none cursor-pointer max-w-[110px] sm:max-w-[140px] truncate"></select>
+        </div>
+        <div class="flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 rounded-xl px-2.5 py-1.5">
+          <span class="text-[11px] font-semibold text-emerald-700">Sınav:</span>
+          <select id="activeExamSelect" class="bg-transparent text-xs sm:text-sm font-bold text-emerald-950 focus:outline-none cursor-pointer max-w-[130px] sm:max-w-[190px] truncate"></select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="max-w-5xl mx-auto px-3 sm:px-5 pb-2.5 flex gap-1.5 overflow-x-auto">
+      <button type="button" data-tab="scan" class="tab-btn active flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 whitespace-nowrap transition">
+        <i data-lucide="camera" class="w-4 h-4"></i> Kamera ile Oku
+      </button>
+      <button type="button" data-tab="classes" class="tab-btn flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 whitespace-nowrap transition">
+        <i data-lucide="users" class="w-4 h-4"></i> Sınıflar, Öğrenciler &amp; Sınavlar
+      </button>
+      <button type="button" data-tab="results" class="tab-btn flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 whitespace-nowrap transition">
+        <i data-lucide="bar-chart-3" class="w-4 h-4"></i> Sonuçlar &amp; Not Çizelgesi
+      </button>
+      <button type="button" data-tab="print" class="tab-btn flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 whitespace-nowrap transition">
+        <i data-lucide="printer" class="w-4 h-4"></i> Optik Form
+      </button>
+    </nav>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-5 py-4 space-y-4">
+
+    <!-- ==================== TAB 1: SCAN ==================== -->
+    <section id="tab-scan" class="tab-panel space-y-4">
+      <!-- Active Class & Exam Status Banner -->
+      <div id="scanClassBanner" class="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm"></div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <!-- Left: Camera / Image Acquisition -->
+        <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+              <i data-lucide="aperture" class="w-4 h-4 text-blue-600"></i>
+              <span id="scanModeHeading">Öğrenci Kağıdı Okuma</span>
+            </h2>
+            <span id="cameraStatusBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">Hazır</span>
+          </div>
+
+          <!-- Camera Viewport -->
+          <div id="cameraContainer" class="camera-stage">
+            <video id="cameraVideo" autoplay playsinline muted class="hidden"></video>
+            <div id="cameraPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 text-slate-300">
+              <div class="w-14 h-14 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center mb-3">
+                <i data-lucide="camera" class="w-7 h-7 text-blue-400"></i>
+              </div>
+              <p class="text-sm font-semibold text-white">Telefon Kamerasını Başlatın</p>
+              <p class="text-xs text-slate-400 mt-1 max-w-xs">Optik formdaki 4 siyah köşe karesini ekrandaki yeşil köşelere hizalayın veya fotoğraf yükleyin.</p>
+            </div>
+            <div id="cameraGuide" class="guide-overlay hidden">
+              <div class="guide-frame">
+                <div class="guide-corner gc-tl"></div>
+                <div class="guide-corner gc-tr"></div>
+                <div class="guide-corner gc-br"></div>
+                <div class="guide-corner gc-bl"></div>
+                <div class="absolute -bottom-7 inset-x-0 text-center text-[11px] font-semibold text-white drop-shadow">4 siyah kareyi yeşil köşelere getirin</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Camera Action Buttons -->
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="btnStartCamera" class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+              <i data-lucide="video" class="w-4 h-4"></i> Kamerayı Aç
+            </button>
+            <button type="button" id="btnCapture" disabled class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold shadow-sm transition">
+              <i data-lucide="scan" class="w-4 h-4"></i> Çek ve Oku
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <label class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer transition">
+              <i data-lucide="upload" class="w-4 h-4"></i> Fotoğraf Çek / Yükle
+              <input type="file" id="filePhotoInput" accept="image/*" capture="environment" class="hidden" />
+            </label>
+            <button type="button" id="btnTestSample" class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-semibold transition">
+              <i data-lucide="sparkles" class="w-4 h-4"></i> Örnek Formla Test Et
+            </button>
+          </div>
+
+          <!-- Corner Fine-Tune Panel -->
+          <div id="cornerAdjustBox" class="hidden pt-2 border-t border-slate-100 space-y-2">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-bold text-slate-700">Köşe Hizalama (Siyah karelerin merkezine sürükleyin)</p>
+              <button type="button" id="btnCloseCornerAdjust" class="text-xs font-semibold text-blue-700 hover:underline">Tamam</button>
+            </div>
+            <div class="relative bg-slate-900 rounded-xl overflow-hidden touch-none">
+              <canvas id="cornerCanvas" class="w-full h-auto block"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Rectified Verification & Grading Result -->
+        <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+              <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i> Okuma Sonucu
+            </h2>
+            <button type="button" id="btnToggleCornerAdjust" disabled class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-700 transition">
+              Köşeleri Düzelt
+            </button>
+          </div>
+
+          <!-- Empty State -->
+          <div id="scanResultEmpty" class="py-10 text-center space-y-2 border-2 border-dashed border-slate-200 rounded-xl bg-slate-50/60">
+            <i data-lucide="file-scan" class="w-9 h-9 text-slate-400 mx-auto"></i>
+            <p class="text-sm font-semibold text-slate-600">Henüz form okunmadı</p>
+            <p class="text-xs text-slate-500 max-w-xs mx-auto">Kameradan okutabilir, fotoğraf yükleyebilir veya <strong>Örnek Formla Test Et</strong> butonuyla sistemi hemen deneyebilirsiniz.</p>
+          </div>
+
+          <!-- Populated Scan Result -->
+          <div id="scanResultContent" class="hidden space-y-3.5">
+            <!-- KPI Score Strip -->
+            <div class="grid grid-cols-5 gap-1.5 text-center">
+              <div class="bg-emerald-50 border border-emerald-200 rounded-xl py-2 px-1">
+                <div class="text-[10px] font-semibold text-emerald-700">Doğru</div>
+                <div id="resCorrect" class="text-lg font-extrabold text-emerald-700">0</div>
+              </div>
+              <div class="bg-rose-50 border border-rose-200 rounded-xl py-2 px-1">
+                <div class="text-[10px] font-semibold text-rose-700">Yanlış</div>
+                <div id="resWrong" class="text-lg font-extrabold text-rose-700">0</div>
+              </div>
+              <div class="bg-amber-50 border border-amber-200 rounded-xl py-2 px-1">
+                <div class="text-[10px] font-semibold text-amber-700">Boş/Çift</div>
+                <div id="resBlank" class="text-lg font-extrabold text-amber-700">0</div>
+              </div>
+              <div class="bg-slate-100 border border-slate-200 rounded-xl py-2 px-1">
+                <div class="text-[10px] font-semibold text-slate-600">Net</div>
+                <div id="resNet" class="text-lg font-extrabold text-slate-800">0</div>
+              </div>
+              <div class="bg-blue-700 rounded-xl py-2 px-1 text-white">
+                <div class="text-[10px] font-semibold text-blue-100">Puan</div>
+                <div id="resScore" class="text-lg font-extrabold">0</div>
+              </div>
+            </div>
+
+            <!-- Rectified Canvas Preview + Sensitivity Slider -->
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
+              <div class="sm:col-span-6 bg-slate-100 rounded-xl p-1.5 border border-slate-200">
+                <canvas id="rectCanvas" width="450" height="550" class="w-full h-auto rounded-lg block"></canvas>
+                <div class="flex items-center justify-between text-[10px] text-slate-500 mt-1.5 px-1">
+                  <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>Doğru</span>
+                  <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>Yanlış</span>
+                  <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>Boş</span>
+                </div>
+              </div>
+
+              <div class="sm:col-span-6 space-y-3">
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-1.5">
+                  <div class="flex justify-between text-xs font-semibold text-slate-700">
+                    <span>Karartma Hassasiyeti</span>
+                    <span id="sensitivityVal" class="text-blue-700">%22</span>
+                  </div>
+                  <input type="range" id="sensitivitySlider" min="10" max="45" value="22" class="w-full accent-blue-700 cursor-pointer" />
+                  <p class="text-[10px] text-slate-500 leading-snug">Silik kurşun kalem için sola, gölgeli kağıtlar için sağa kaydırın.</p>
+                </div>
+
+                <div>
+                  <p class="text-[11px] font-bold text-slate-600 mb-1.5">Sorular (Düzeltmek için dokunun)</p>
+                  <div id="scannedAnswersGrid" class="grid grid-cols-4 gap-1"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Student Selection (Roster Picker + Quick Add) & Save Form -->
+            <div id="scanStudentAssignBox" class="pt-3 border-t border-slate-200 space-y-2.5">
+              <div>
+                <label for="scanStudentSelect" class="block text-[11px] font-bold text-slate-600 mb-1">Sınıf Listesinden Öğrenci Seçin</label>
+                <select id="scanStudentSelect" class="w-full px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-slate-300 bg-white focus:outline-none focus:border-blue-600"></select>
+              </div>
+              <div id="scanNewStudentFields" class="grid grid-cols-3 gap-2 hidden">
+                <input type="text" id="studentNoInput" placeholder="Öğrenci No" class="col-span-1 px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600" />
+                <input type="text" id="studentNameInput" placeholder="Yeni Öğrenci Adı Soyadı" class="col-span-2 px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600" />
+              </div>
+              <div class="flex gap-2">
+                <button type="button" id="btnSaveResult" class="flex-1 flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-bold shadow-sm transition">
+                  <i data-lucide="save" class="w-4 h-4"></i> <span id="btnSaveLabel">Sonucu Kaydet</span>
+                </button>
+                <button type="button" id="btnDiscardScan" class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold transition">
+                  Temizle
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: CLASSES, ROSTER & EXAMS ==================== -->
+    <section id="tab-classes" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+        <!-- Left Column: Classes + Persistent Student Roster -->
+        <div class="lg:col-span-5 space-y-4">
+          <!-- Class List Card -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">1. Sınıflarım</h2>
+                <p class="text-xs text-slate-500">Her sınıfın öğrenci listesi tüm sınavlarda korunur.</p>
+              </div>
+              <button type="button" id="btnOpenNewClassModal" class="flex items-center gap-1 px-3 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold shadow-sm transition">
+                <i data-lucide="plus" class="w-4 h-4"></i> Yeni Sınıf
+              </button>
+            </div>
+            <div id="classesListContainer" class="space-y-2"></div>
+          </div>
+
+          <!-- Student Roster Card for Selected Class -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 id="rosterTitle" class="text-sm font-bold text-slate-900">Öğrenci Listesi</h2>
+                <p id="rosterSubtitle" class="text-xs text-slate-500">Bu listedeki öğrenciler tüm sınavlara otomatik aktarılır.</p>
+              </div>
+              <button type="button" id="btnOpenBulkStudentModal" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                <i data-lucide="list-plus" class="w-3.5 h-3.5"></i> Toplu Ekle
+              </button>
+            </div>
+
+            <!-- Quick Single Student Add -->
+            <div class="flex gap-1.5">
+              <input type="text" id="quickStuNo" placeholder="No" class="w-20 px-2.5 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600" />
+              <input type="text" id="quickStuName" placeholder="Öğrenci Adı Soyadı" class="flex-1 px-2.5 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600" />
+              <button type="button" id="btnQuickAddStudent" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">Ekle</button>
+            </div>
+
+            <div id="studentRosterList" class="max-h-72 overflow-y-auto divide-y divide-slate-100 border border-slate-100 rounded-xl"></div>
+          </div>
+        </div>
+
+        <!-- Right Column: Exams for Selected Class + Answer Key Editor -->
+        <div class="lg:col-span-7 space-y-4">
+          <!-- Exams List Card -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 id="examsCardTitle" class="text-sm font-bold text-slate-900">2. Sınıfın Sınavları</h2>
+                <p class="text-xs text-slate-500">Aynı sınıfa istediğiniz kadar sınav ekleyin; her sınavın kendi anahtarı olur.</p>
+              </div>
+              <button type="button" id="btnOpenNewExamModal" class="flex items-center gap-1 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+                <i data-lucide="file-plus" class="w-4 h-4"></i> Yeni Sınav Ekle
+              </button>
+            </div>
+            <div id="examsListContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+          </div>
+
+          <!-- Answer Key Editor for Active Exam -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 id="keyEditorTitle" class="text-base font-extrabold text-slate-900">3. Cevap Anahtarı</h2>
+                  <span id="keyCompletenessBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">20/20</span>
+                </div>
+                <p id="keyEditorSubtitle" class="text-xs text-slate-500 mt-0.5"></p>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" id="btnScanKeyMode" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-semibold transition">
+                  <i data-lucide="camera" class="w-3.5 h-3.5"></i> Kameradan Anahtar Oku
+                </button>
+                <button type="button" id="btnClearKey" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold transition">
+                  Temizle
+                </button>
+              </div>
+            </div>
+
+            <div class="flex gap-2">
+              <input type="text" id="quickKeyInput" maxlength="20" placeholder="Hızlı giriş: 20 harf yazın (örn. ABCDABCD...)" class="flex-1 px-3 py-2 text-xs sm:text-sm uppercase tracking-widest font-mono rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600" />
+              <button type="button" id="btnApplyQuickKey" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition">
+                Uygula
+              </button>
+            </div>
+
+            <div id="answerKeyGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: RESULTS & GRADEBOOK ==================== -->
+    <section id="tab-results" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="resultsClassFilter" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold text-slate-800 bg-white focus:outline-none focus:border-blue-600"></select>
+          <select id="resultsExamFilter" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold text-emerald-800 bg-emerald-50/50 focus:outline-none focus:border-emerald-600"></select>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" id="btnExportCsv" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Excel (CSV) İndir
+          </button>
+          <button type="button" id="btnExportBackup" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i> Yedekle
+          </button>
+          <label class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer transition">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i> Yedek Yükle
+            <input type="file" id="fileImportBackup" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
+          <div id="kpiCountLabel" class="text-xs font-semibold text-slate-500">Okunan / Öğrenci</div>
+          <div id="kpiCount" class="text-2xl font-extrabold text-slate-900 mt-1">0 / 0</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
+          <div class="text-xs font-semibold text-slate-500">Sınıf Ortalaması</div>
+          <div id="kpiAvg" class="text-2xl font-extrabold text-blue-700 mt-1">0.0</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
+          <div class="text-xs font-semibold text-slate-500">En Yüksek Puan</div>
+          <div id="kpiMax" class="text-2xl font-extrabold text-emerald-600 mt-1">0</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
+          <div class="text-xs font-semibold text-slate-500">En Düşük Puan</div>
+          <div id="kpiMin" class="text-2xl font-extrabold text-rose-600 mt-1">0</div>
+        </div>
+      </div>
+
+      <!-- Single Exam View OR Multi-Exam Gradebook Matrix -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+          <h3 id="resultsTableTitle" class="text-sm font-bold text-slate-800">Öğrenci Not Listesi</h3>
+          <span id="resultsCountLabel" class="text-xs text-slate-500 font-medium">0 öğrenci</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead id="resultsTableHead"></thead>
+            <tbody id="resultsTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Item Analysis (shown when a single exam is selected) -->
+      <div id="itemAnalysisCard" class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <div>
+          <h3 class="text-sm font-bold text-slate-800">Soru Bazlı Başarı Analizi (1–20)</h3>
+          <p class="text-xs text-slate-500">Seçili sınavda sınıfın hangi sorularda zorlandığını anında görün.</p>
+        </div>
+        <div id="itemAnalysisGrid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: PRINTABLE FORM ==================== -->
+    <section id="tab-print" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 no-print">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">20 Soruluk Optik Cevap Formu (A–B–C–D)</h2>
+          <p class="text-xs text-slate-500">4 köşe referans işareti kamera okuyucu ile birebir uyumludur.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="printLayoutSelect" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 bg-white">
+            <option value="dual">Sayfada 2 Form (A4 Yatay · Ekonomik)</option>
+            <option value="single">Sayfada 1 Form (A4 Dikey · Büyük)</option>
+          </select>
+          <button type="button" id="btnPrintForm" class="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+            <i data-lucide="printer" class="w-4 h-4"></i> Yazdır / PDF Kaydet
+          </button>
+        </div>
+      </div>
+      <div id="print-area"></div>
+    </section>
+
+  </main>
+
+  <!-- Modal: New / Edit Class -->
+  <div id="classModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="classModalTitle" class="text-base font-extrabold text-slate-900">Yeni Sınıf Ekle</h3>
+        <button type="button" id="btnCloseClassModal" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Sınıf Adı</label>
+          <input type="text" id="modalClassName" placeholder="Örn: 8-A, 10-C, 6-B" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600" />
+        </div>
+        <div id="modalInitialExamWrap">
+          <label class="block text-xs font-bold text-slate-700 mb-1">İlk Sınav Adı (İsteğe Bağlı)</label>
+          <input type="text" id="modalInitialExamName" placeholder="Örn: 1. Yazılı" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" id="btnCancelClassModal" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">İptal</button>
+        <button type="button" id="btnSubmitClassModal" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold">Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: New / Edit Exam -->
+  <div id="examModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="examModalTitle" class="text-base font-extrabold text-slate-900">Yeni Sınav Ekle</h3>
+        <button type="button" id="btnCloseExamModal" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Sınav Adı</label>
+          <input type="text" id="modalExamName" placeholder="Örn: Matematik 2. Yazılı, Ünite Tarama 3" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Tarih</label>
+          <input type="date" id="modalExamDate" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Soru Başına Puan</label>
+            <input type="number" id="modalPointsPerQ" value="5" min="1" max="20" step="0.5" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Yanlış Kuralı</label>
+            <select id="modalPenalty" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:border-blue-600">
+              <option value="0">Yanlış götürmez</option>
+              <option value="3">3 Yanlış 1 Doğru</option>
+              <option value="4">4 Yanlış 1 Doğru</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" id="btnCancelExamModal" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">İptal</button>
+        <button type="button" id="btnSubmitExamModal" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Bulk Add Students -->
+  <div id="bulkStudentModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-900">Toplu Öğrenci Ekle</h3>
+        <button type="button" id="btnCloseBulkModal" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-600">Her satıra bir öğrenci yazın veya e-Okul listenizden yapıştırın. Başında numara varsa otomatik ayrılır (örn. <code>101 Zeynep Yılmaz</code> veya sadece <code>Zeynep Yılmaz</code>).</p>
+      <textarea id="bulkStudentTextarea" rows="7" placeholder="101 Zeynep Yılmaz&#10;102 Eren Kaya&#10;103 Defne Demir" class="w-full p-3 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 font-mono"></textarea>
+      <div class="flex justify-end gap-2">
+        <button type="button" id="btnCancelBulkModal" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">İptal</button>
+        <button type="button" id="btnSubmitBulkModal" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold">Listeye Ekle</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Manual Result Entry / Edit -->
+  <div id="manualResultModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 id="manualModalTitle" class="text-base font-extrabold text-slate-900">Sonuç Gir / Düzenle</h3>
+          <p id="manualModalSub" class="text-xs text-slate-500"></p>
+        </div>
+        <button type="button" id="btnCloseManualModal" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="manualAnswersGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+      <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+        <div id="manualLiveSummary" class="text-xs font-bold text-slate-700"></div>
+        <div class="flex gap-2">
+          <button type="button" id="btnCancelManualModal" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">İptal</button>
+          <button type="button" id="btnSaveManualModal" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold">Kaydet</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Student Exam Detail -->
+  <div id="detailModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 id="detailModalTitle" class="text-base font-extrabold text-slate-900">Öğrenci Detayı</h3>
+          <p id="detailModalSub" class="text-xs text-slate-500"></p>
+        </div>
+        <button type="button" id="btnCloseDetailModal" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="detailModalBody" class="grid grid-cols-4 gap-1.5"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-semibold shadow-lg transition"></div>
+
+  <script>
+  (function() {
+    'use strict';
+
+    // =========================================================================
+    // 1. SHARED OMR GEOMETRY (Matches optik_form_20_soru.pdf 1:1)
+    // =========================================================================
+    const OPTS = ['A', 'B', 'C', 'D'];
+    const QUESTION_COUNT = 20;
+    const RECT_W = 450;
+    const RECT_H = 550;
+
+    function getBubbleNormalizedPos(qIndex, optIndex) {
+      const col = qIndex < 10 ? 0 : 1;
+      const row = qIndex % 10;
+      const u = (col === 0 ? 0.175 : 0.670) + optIndex * 0.080;
+      const v = 0.130 + row * 0.084;
+      return { u, v };
+    }
+
+    function todayISO() {
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    // =========================================================================
+    // 2. STATE & STORAGE (v2 Multi-Exam per Class + Auto v1 Migration)
+    // =========================================================================
+    const STORAGE_KEY_V2 = 'optikokur_v2_state';
+    const STORAGE_KEY_V1 = 'optikokur_v1_state';
+
+    function createDefaultState() {
+      return {
+        version: 2,
+        activeClassId: 'cls_8a',
+        activeExamId: 'exm_8a_1',
+        classes: [
+          {
+            id: 'cls_8a',
+            name: '8-A',
+            students: [
+              { id: 'stu_8a_1', no: '101', name: 'Zeynep Yılmaz' },
+              { id: 'stu_8a_2', no: '102', name: 'Eren Kaya' },
+              { id: 'stu_8a_3', no: '103', name: 'Defne Demir' },
+              { id: 'stu_8a_4', no: '104', name: 'Kerem Çelik' }
+            ],
+            exams: [
+              {
+                id: 'exm_8a_1',
+                name: 'Matematik 1. Yazılı',
+                date: todayISO(),
+                pointsPerQ: 5,
+                penalty: 0,
+                key: ['A','C','B','D','A','B','D','C','A','B','C','D','A','C','B','D','B','A','C','D'],
+                results: {}
+              },
+              {
+                id: 'exm_8a_2',
+                name: 'Matematik 2. Tarama',
+                date: todayISO(),
+                pointsPerQ: 5,
+                penalty: 3,
+                key: ['B','D','A','C','B','A','C','D','C','A','B','D','B','A','D','C','A','D','B','C'],
+                results: {}
+              }
+            ]
+          },
+          {
+            id: 'cls_8b',
+            name: '8-B',
+            students: [
+              { id: 'stu_8b_1', no: '201', name: 'Elif Şahin' },
+              { id: 'stu_8b_2', no: '202', name: 'Arda Aydın' },
+              { id: 'stu_8b_3', no: '203', name: 'Miray Koç' }
+            ],
+            exams: [
+              {
+                id: 'exm_8b_1',
+                name: 'Fen Bilimleri 1. Yazılı',
+                date: todayISO(),
+                pointsPerQ: 5,
+                penalty: 3,
+                key: ['B','A','D','C','B','A','C','D','B','A','D','C','B','D','A','C','A','B','D','C'],
+                results: {}
+              }
+            ]
+          }
+        ]
+      };
+    }
+
+    function migrateV1ToV2(v1) {
+      const classes = v1.classes.map((c, idx) => {
+        const students = [];
+        const resultsMap = {};
+        (c.results || []).forEach((r, rIdx) => {
+          const sid = 'stu_' + c.id + '_' + rIdx + '_' + Date.now();
+          students.push({ id: sid, no: r.studentNo || '', name: r.studentName || ('Öğrenci #' + (rIdx + 1)) });
+          resultsMap[sid] = {
+            correct: r.correct,
+            wrong: r.wrong,
+            blank: r.blank,
+            net: r.net,
+            score: r.score,
+            answers: r.answers || Array(QUESTION_COUNT).fill(''),
+            date: r.date || new Date().toISOString()
+          };
+        });
+        const examId = 'exm_' + c.id + '_1';
+        return {
+          id: c.id || ('cls_' + idx),
+          name: c.name || 'Sınıf',
+          students,
+          exams: [{
+            id: examId,
+            name: c.exam || '1. Sınav',
+            date: todayISO(),
+            pointsPerQ: Number(c.pointsPerQ) || 5,
+            penalty: Number(c.penalty) || 0,
+            key: Array.isArray(c.key) ? c.key : Array(QUESTION_COUNT).fill(''),
+            results: resultsMap
+          }]
+        };
+      });
+      const activeCls = classes.find(c => c.id === v1.activeClassId) || classes[0];
+      return {
+        version: 2,
+        activeClassId: activeCls.id,
+        activeExamId: activeCls.exams[0].id,
+        classes
+      };
+    }
+
+    function loadState() {
+      try {
+        const rawV2 = localStorage.getItem(STORAGE_KEY_V2);
+        if (rawV2) {
+          const parsed = JSON.parse(rawV2);
+          if (parsed && Array.isArray(parsed.classes) && parsed.classes.length > 0) {
+            return parsed;
+          }
+        }
+        const rawV1 = localStorage.getItem(STORAGE_KEY_V1);
+        if (rawV1) {
+          const parsedV1 = JSON.parse(rawV1);
+          if (parsedV1 && Array.isArray(parsedV1.classes) && parsedV1.classes.length > 0) {
+            const migrated = migrateV1ToV2(parsedV1);
+            localStorage.setItem(STORAGE_KEY_V2, JSON.stringify(migrated));
+            return migrated;
+          }
+        }
+      } catch (e) {}
+      return createDefaultState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY_V2, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    let state = loadState();
+    let editingClassId = null;
+    let editingExamId = null;
+    let manualTarget = null; // { clsId, examId, stuId, answers }
+    let isScanningForKey = false;
+    let mediaStream = null;
+    let lastSourceCanvas = null;
+    let lastCorners = null;
+    let lastBubbleScores = null;
+    let currentDetected = null;
+    let dragCornerIdx = -1;
+
+    function getActiveClass() {
+      let cls = state.classes.find(c => c.id === state.activeClassId);
+      if (!cls) {
+        cls = state.classes[0];
+        state.activeClassId = cls.id;
+      }
+      if (!cls.exams || cls.exams.length === 0) {
+        cls.exams = [{
+          id: 'exm_' + Date.now(),
+          name: '1. Sınav',
+          date: todayISO(),
+          pointsPerQ: 5,
+          penalty: 0,
+          key: Array(QUESTION_COUNT).fill(''),
+          results: {}
+        }];
+      }
+      return cls;
+    }
+
+    function getActiveExam() {
+      const cls = getActiveClass();
+      let ex = cls.exams.find(e => e.id === state.activeExamId);
+      if (!ex) {
+        ex = cls.exams[0];
+        state.activeExamId = ex.id;
+      }
+      return ex;
+    }
+
+    function showToast(msg, isError) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = 'fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold shadow-lg transition ' +
+        (isError ? 'bg-rose-700 text-white' : 'bg-slate-900 text-white');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    // =========================================================================
+    // 3. COMPUTER VISION / OMR ENGINE (PURE JS)
+    // =========================================================================
+    function computeOtsuThreshold(gray) {
+      const hist = new Int32Array(256);
+      for (let i = 0; i < gray.length; i++) hist[gray[i]]++;
+      const total = gray.length;
+      let sum = 0;
+      for (let t = 0; t < 256; t++) sum += t * hist[t];
+      let sumB = 0, wB = 0, maxVar = -1, thresh = 120;
+      for (let t = 0; t < 256; t++) {
+        wB += hist[t];
+        if (wB === 0) continue;
+        const wF = total - wB;
+        if (wF === 0) break;
+        sumB += t * hist[t];
+        const mB = sumB / wB;
+        const mF = (sum - sumB) / wF;
+        const diff = mB - mF;
+        const between = wB * wF * diff * diff;
+        if (between > maxVar) {
+          maxVar = between;
+          thresh = t;
+        }
+      }
+      return Math.max(50, Math.min(185, thresh));
+    }
+
+    function detectFiducials(srcCanvas) {
+      const maxDim = 600;
+      const scale = Math.min(1, maxDim / Math.max(srcCanvas.width, srcCanvas.height));
+      const w = Math.max(1, Math.round(srcCanvas.width * scale));
+      const h = Math.max(1, Math.round(srcCanvas.height * scale));
+      const tmp = document.createElement('canvas');
+      tmp.width = w;
+      tmp.height = h;
+      const ctx = tmp.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(srcCanvas, 0, 0, w, h);
+      const data = ctx.getImageData(0, 0, w, h).data;
+
+      const gray = new Uint8Array(w * h);
+      for (let i = 0, p = 0; i < gray.length; i++, p += 4) {
+        gray[i] = (data[p] * 77 + data[p + 1] * 150 + data[p + 2] * 29) >> 8;
+      }
+
+      const otsu = computeOtsuThreshold(gray);
+      const thresholds = [otsu, Math.max(45, otsu - 25), Math.min(190, otsu + 20)];
+      const imgArea = w * h;
+      const minArea = imgArea * 0.0005;
+      const maxArea = imgArea * 0.035;
+
+      for (const th of thresholds) {
+        const visited = new Uint8Array(w * h);
+        const candidates = [];
+        const stack = new Int32Array(w * h);
+
+        for (let y = 2; y < h - 2; y++) {
+          const rowOff = y * w;
+          for (let x = 2; x < w - 2; x++) {
+            const idx = rowOff + x;
+            if (visited[idx] || gray[idx] >= th) continue;
+
+            let sp = 0;
+            stack[sp++] = idx;
+            visited[idx] = 1;
+            let count = 0, sumX = 0, sumY = 0;
+            let minX = x, maxX = x, minY = y, maxY = y;
+
+            while (sp > 0) {
+              const cur = stack[--sp];
+              const cx = cur % w;
+              const cy = (cur - cx) / w;
+              count++;
+              sumX += cx;
+              sumY += cy;
+              if (cx < minX) minX = cx;
+              if (cx > maxX) maxX = cx;
+              if (cy < minY) minY = cy;
+              if (cy > maxY) maxY = cy;
+              if (count > maxArea * 1.5) continue;
+
+              if (cx > 0 && !visited[cur - 1] && gray[cur - 1] < th) { visited[cur - 1] = 1; stack[sp++] = cur - 1; }
+              if (cx < w - 1 && !visited[cur + 1] && gray[cur + 1] < th) { visited[cur + 1] = 1; stack[sp++] = cur + 1; }
+              if (cy > 0 && !visited[cur - w] && gray[cur - w] < th) { visited[cur - w] = 1; stack[sp++] = cur - w; }
+              if (cy < h - 1 && !visited[cur + w] && gray[cur + w] < th) { visited[cur + w] = 1; stack[sp++] = cur + w; }
+            }
+
+            if (count < minArea || count > maxArea) continue;
+            const bw = maxX - minX + 1;
+            const bh = maxY - minY + 1;
+            const aspect = bw / bh;
+            if (aspect < 0.6 || aspect > 1.65) continue;
+            const fillRatio = count / (bw * bh);
+            if (fillRatio < 0.62) continue;
+
+            candidates.push({ x: sumX / count, y: sumY / count, area: count, fillRatio });
+          }
+        }
+
+        if (candidates.length >= 4) {
+          let tl = null, tr = null, br = null, bl = null;
+          let bestTL = Infinity, bestTR = -Infinity, bestBR = -Infinity, bestBL = Infinity;
+          for (const c of candidates) {
+            const s1 = c.x + c.y;
+            const s2 = c.x - c.y;
+            if (s1 < bestTL) { bestTL = s1; tl = c; }
+            if (s2 > bestTR) { bestTR = s2; tr = c; }
+            if (s1 > bestBR) { bestBR = s1; br = c; }
+            if (s2 < bestBL) { bestBL = s2; bl = c; }
+          }
+          if (tl && tr && br && bl && tl !== tr && tl !== br && tl !== bl && tr !== br && tr !== bl && br !== bl) {
+            const topW = Math.hypot(tr.x - tl.x, tr.y - tl.y);
+            const botW = Math.hypot(br.x - bl.x, br.y - bl.y);
+            const leftH = Math.hypot(bl.x - tl.x, bl.y - tl.y);
+            const rightH = Math.hypot(br.x - tr.x, br.y - tr.y);
+            const avgW = (topW + botW) / 2;
+            const avgH = (leftH + rightH) / 2;
+            const quadAspect = avgW / Math.max(1, avgH);
+            if (avgW > w * 0.28 && avgH > h * 0.30 && quadAspect > 0.55 && quadAspect < 1.25) {
+              return {
+                found: true,
+                corners: [
+                  { x: tl.x / scale, y: tl.y / scale },
+                  { x: tr.x / scale, y: tr.y / scale },
+                  { x: br.x / scale, y: br.y / scale },
+                  { x: bl.x / scale, y: bl.y / scale }
+                ]
+              };
+            }
+          }
+        }
+      }
+
+      const fw = srcCanvas.width * 0.72;
+      const fh = Math.min(srcCanvas.height * 0.82, fw * (1100 / 900));
+      const adjW = fh * (900 / 1100);
+      const x0 = (srcCanvas.width - adjW) / 2;
+      const y0 = (srcCanvas.height - fh) / 2;
+      return {
+        found: false,
+        corners: [
+          { x: x0, y: y0 },
+          { x: x0 + adjW, y: y0 },
+          { x: x0 + adjW, y: y0 + fh },
+          { x: x0, y: y0 + fh }
+        ]
+      };
+    }
+
+    function solveLinear8(A, b) {
+      const n = 8;
+      const M = A.map((row, i) => [...row, b[i]]);
+      for (let col = 0; col < n; col++) {
+        let maxRow = col;
+        for (let r = col + 1; r < n; r++) {
+          if (Math.abs(M[r][col]) > Math.abs(M[maxRow][col])) maxRow = r;
+        }
+        const tmp = M[col]; M[col] = M[maxRow]; M[maxRow] = tmp;
+        const pivot = M[col][col] || 1e-12;
+        for (let j = col; j <= n; j++) M[col][j] /= pivot;
+        for (let r = 0; r < n; r++) {
+          if (r === col) continue;
+          const factor = M[r][col];
+          for (let j = col; j <= n; j++) M[r][j] -= factor * M[col][j];
+        }
+      }
+      return M.map(row => row[n]);
+    }
+
+    function computeHomographyFromUnitSquare(dstCorners) {
+      const src = [[0, 0], [1, 0], [1, 1], [0, 1]];
+      const A = [], b = [];
+      for (let i = 0; i < 4; i++) {
+        const [u, v] = src[i];
+        const { x, y } = dstCorners[i];
+        A.push([u, v, 1, 0, 0, 0, -x * u, -x * v]); b.push(x);
+        A.push([0, 0, 0, u, v, 1, -y * u, -y * v]); b.push(y);
+      }
+      const h = solveLinear8(A, b);
+      return [h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], 1];
+    }
+
+    function warpAndExtractScores(srcCanvas, corners) {
+      const sCtx = srcCanvas.getContext('2d', { willReadFrequently: true });
+      const sW = srcCanvas.width, sH = srcCanvas.height;
+      const sData = sCtx.getImageData(0, 0, sW, sH).data;
+
+      const H = computeHomographyFromUnitSquare(corners);
+      const rectCanvas = document.getElementById('rectCanvas');
+      rectCanvas.width = RECT_W;
+      rectCanvas.height = RECT_H;
+      const rCtx = rectCanvas.getContext('2d', { willReadFrequently: true });
+      const outImg = rCtx.createImageData(RECT_W, RECT_H);
+      const out = outImg.data;
+      const rectGray = new Uint8Array(RECT_W * RECT_H);
+
+      for (let y = 0; y < RECT_H; y++) {
+        const v = y / (RECT_H - 1);
+        for (let x = 0; x < RECT_W; x++) {
+          const u = x / (RECT_W - 1);
+          const denom = H[6] * u + H[7] * v + 1;
+          const sx = (H[0] * u + H[1] * v + H[2]) / denom;
+          const sy = (H[3] * u + H[4] * v + H[5]) / denom;
+          const ix = Math.round(sx), iy = Math.round(sy);
+          const oIdx = (y * RECT_W + x) * 4;
+          if (ix >= 0 && ix < sW && iy >= 0 && iy < sH) {
+            const sIdx = (iy * sW + ix) * 4;
+            const r = sData[sIdx], g = sData[sIdx + 1], b = sData[sIdx + 2];
+            out[oIdx] = r; out[oIdx + 1] = g; out[oIdx + 2] = b; out[oIdx + 3] = 255;
+            rectGray[y * RECT_W + x] = (r * 77 + g * 150 + b * 29) >> 8;
+          } else {
+            out[oIdx] = 240; out[oIdx + 1] = 240; out[oIdx + 2] = 240; out[oIdx + 3] = 255;
+            rectGray[y * RECT_W + x] = 240;
+          }
+        }
+      }
+      rCtx.putImageData(outImg, 0, 0);
+      rectCanvas._cleanImageData = outImg;
+
+      const bubbleR = 25 * (RECT_W / 900);
+      const innerR = Math.round(bubbleR * 0.58);
+      const bgR1 = Math.round(bubbleR * 1.25);
+      const bgR2 = Math.round(bubbleR * 1.65);
+
+      const scores = [];
+      for (let q = 0; q < QUESTION_COUNT; q++) {
+        const rowScores = [];
+        for (let oi = 0; oi < 4; oi++) {
+          const { u, v } = getBubbleNormalizedPos(q, oi);
+          const cx = Math.round(u * (RECT_W - 1));
+          const cy = Math.round(v * (RECT_H - 1));
+          let innerSum = 0, innerCnt = 0;
+          const bgSamples = [];
+
+          for (let dy = -bgR2; dy <= bgR2; dy++) {
+            const py = cy + dy;
+            if (py < 0 || py >= RECT_H) continue;
+            for (let dx = -bgR2; dx <= bgR2; dx++) {
+              const px = cx + dx;
+              if (px < 0 || px >= RECT_W) continue;
+              const d2 = dx * dx + dy * dy;
+              const val = rectGray[py * RECT_W + px];
+              if (d2 <= innerR * innerR) { innerSum += val; innerCnt++; }
+              else if (d2 >= bgR1 * bgR1 && d2 <= bgR2 * bgR2) { bgSamples.push(val); }
+            }
+          }
+          bgSamples.sort((a, b) => a - b);
+          const localBg = bgSamples.length > 0 ? bgSamples[Math.floor(bgSamples.length * 0.78)] : 230;
+          const innerMean = innerCnt > 0 ? innerSum / innerCnt : localBg;
+          const fill = Math.max(0, (localBg - innerMean) / Math.max(40, localBg));
+          rowScores.push(fill);
+        }
+        scores.push(rowScores);
+      }
+      return scores;
+    }
+
+    function classifyAnswers(scores, thresholdPct) {
+      const th = thresholdPct / 100;
+      const detected = [];
+      for (let q = 0; q < QUESTION_COUNT; q++) {
+        const row = scores[q];
+        const minFill = Math.min(...row);
+        const marked = [];
+        for (let oi = 0; oi < 4; oi++) {
+          if (row[oi] >= th && (row[oi] - minFill) >= Math.max(0.08, th * 0.45)) {
+            marked.push(oi);
+          }
+        }
+        if (marked.length === 1) detected.push(OPTS[marked[0]]);
+        else if (marked.length === 0) detected.push('');
+        else detected.push('DOUBLE');
+      }
+      return detected;
+    }
+
+    function gradeAnswers(detected, exam) {
+      let correct = 0, wrong = 0, blank = 0;
+      for (let q = 0; q < QUESTION_COUNT; q++) {
+        const ans = detected[q];
+        const keyAns = exam.key[q] || '';
+        if (!ans || ans === 'DOUBLE') blank++;
+        else if (keyAns && ans === keyAns) correct++;
+        else if (keyAns) wrong++;
+      }
+      const penaltyDiv = Number(exam.penalty) || 0;
+      const net = penaltyDiv > 0 ? Math.max(0, correct - wrong / penaltyDiv) : correct;
+      const score = Math.max(0, Math.round(net * (Number(exam.pointsPerQ) || 5) * 10) / 10);
+      return { correct, wrong, blank, net: Math.round(net * 100) / 100, score };
+    }
+
+    function drawVerificationOverlay(detected, exam) {
+      const rectCanvas = document.getElementById('rectCanvas');
+      if (!rectCanvas._cleanImageData) return;
+      const ctx = rectCanvas.getContext('2d');
+      ctx.putImageData(rectCanvas._cleanImageData, 0, 0);
+
+      const r = 13.5;
+      for (let q = 0; q < QUESTION_COUNT; q++) {
+        const ans = detected[q];
+        const keyAns = exam.key[q] || '';
+
+        if (isScanningForKey) {
+          if (ans && ans !== 'DOUBLE') {
+            const oi = OPTS.indexOf(ans);
+            const { u, v } = getBubbleNormalizedPos(q, oi);
+            ctx.beginPath();
+            ctx.arc(u * (RECT_W - 1), v * (RECT_H - 1), r, 0, Math.PI * 2);
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#2563eb';
+            ctx.stroke();
+          }
+          continue;
+        }
+
+        if (ans && ans !== 'DOUBLE') {
+          const oi = OPTS.indexOf(ans);
+          const { u, v } = getBubbleNormalizedPos(q, oi);
+          const isRight = keyAns && ans === keyAns;
+          ctx.beginPath();
+          ctx.arc(u * (RECT_W - 1), v * (RECT_H - 1), r, 0, Math.PI * 2);
+          ctx.lineWidth = 3.2;
+          ctx.strokeStyle = isRight ? '#16a34a' : '#e11d48';
+          ctx.stroke();
+
+          if (!isRight && keyAns) {
+            const koi = OPTS.indexOf(keyAns);
+            const kp = getBubbleNormalizedPos(q, koi);
+            ctx.beginPath();
+            ctx.arc(kp.u * (RECT_W - 1), kp.v * (RECT_H - 1), r * 0.65, 0, Math.PI * 2);
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = '#16a34a';
+            ctx.stroke();
+          }
+        } else if (keyAns) {
+          const koi = OPTS.indexOf(keyAns);
+          const kp = getBubbleNormalizedPos(q, koi);
+          ctx.beginPath();
+          ctx.arc(kp.u * (RECT_W - 1), kp.v * (RECT_H - 1), r, 0, Math.PI * 2);
+          ctx.setLineDash([4, 3]);
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = '#d97706';
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+    }
+
+    function processSourceCanvas(srcCanvas) {
+      lastSourceCanvas = srcCanvas;
+      const det = detectFiducials(srcCanvas);
+      lastCorners = det.corners;
+      runExtractionFromCorners();
+      document.getElementById('btnToggleCornerAdjust').disabled = false;
+      if (det.found) showToast('4 köşe işareti otomatik algılandı ve form okundu!');
+      else showToast('Köşeler tam bulunamadı — "Köşeleri Düzelt" ile ince ayar yapabilirsiniz.', true);
+    }
+
+    function runExtractionFromCorners() {
+      if (!lastSourceCanvas || !lastCorners) return;
+      lastBubbleScores = warpAndExtractScores(lastSourceCanvas, lastCorners);
+      const th = Number(document.getElementById('sensitivitySlider').value) || 22;
+      currentDetected = classifyAnswers(lastBubbleScores, th);
+      renderScanResult();
+    }
+
+    // =========================================================================
+    // 4. SYNTHETIC SAMPLE FORM GENERATOR
+    // =========================================================================
+    function generateAndScanSampleForm() {
+      const exam = getActiveExam();
+      const cw = 720, ch = 880;
+      const c = document.createElement('canvas');
+      c.width = cw; c.height = ch;
+      const ctx = c.getContext('2d');
+
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(0, 0, cw, ch);
+
+      ctx.save();
+      ctx.translate(cw / 2, ch / 2);
+      ctx.rotate((Math.random() - 0.5) * 0.06);
+      ctx.translate(-cw / 2, -ch / 2);
+
+      const px = 48, py = 44, pw = cw - 96, ph = ch - 88;
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = 'rgba(0,0,0,0.18)';
+      ctx.shadowBlur = 18;
+      ctx.fillRect(px, py, pw, ph);
+      ctx.shadowBlur = 0;
+
+      const ox = px + 50, oy = py + 55;
+      const W = pw - 100, H = W * (1100 / 900);
+      const fSize = W * (64 / 900);
+      ctx.fillStyle = '#000000';
+      [[ox, oy], [ox + W, oy], [ox + W, oy + H], [ox, oy + H]].forEach(([fx, fy]) => {
+        ctx.fillRect(fx - fSize / 2, fy - fSize / 2, fSize, fSize);
+      });
+
+      const r = W * (25 / 900);
+      ctx.font = 'bold 14px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      for (let q = 0; q < QUESTION_COUNT; q++) {
+        const col = q < 10 ? 0 : 1;
+        const row = q % 10;
+        const numX = ox + (col === 0 ? 0.085 : 0.580) * W;
+        const cy = oy + (0.130 + row * 0.084) * H;
+        ctx.fillStyle = '#0f172a';
+        ctx.fillText((q + 1) + '.', numX, cy);
+
+        const rnd = Math.random();
+        const keyAns = exam.key[q] || OPTS[q % 4];
+        let chosen = '';
+        if (rnd < 0.78) chosen = keyAns;
+        else if (rnd < 0.93) {
+          const others = OPTS.filter(o => o !== keyAns);
+          chosen = others[Math.floor(Math.random() * others.length)];
+        }
+
+        for (let oi = 0; oi < 4; oi++) {
+          const { u, v } = getBubbleNormalizedPos(q, oi);
+          const bx = ox + u * W, by = oy + v * H;
+          ctx.beginPath();
+          ctx.arc(bx, by, r, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#334155';
+          ctx.stroke();
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillText(OPTS[oi], bx, by + 0.5);
+          if (OPTS[oi] === chosen) {
+            ctx.beginPath();
+            ctx.arc(bx, by, r * 0.86, 0, Math.PI * 2);
+            ctx.fillStyle = '#1e293b';
+            ctx.fill();
+          }
+        }
+      }
+      ctx.restore();
+      processSourceCanvas(c);
+    }
+
+    // =========================================================================
+    // 5. CAMERA & FILE HANDLING
+    // =========================================================================
+    async function startCamera() {
+      const badge = document.getElementById('cameraStatusBadge');
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        badge.textContent = 'Kamera Desteklenmiyor';
+        showToast('Tarayıcı canlı kamerayı açamadı — "Fotoğraf Çek / Yükle" butonunu kullanın.', true);
+        return;
+      }
+      try {
+        stopCamera();
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 960 } },
+          audio: false
+        });
+        const video = document.getElementById('cameraVideo');
+        video.srcObject = mediaStream;
+        await video.play();
+        video.classList.remove('hidden');
+        document.getElementById('cameraPlaceholder').classList.add('hidden');
+        document.getElementById('cameraGuide').classList.remove('hidden');
+        document.getElementById('btnCapture').disabled = false;
+        document.getElementById('btnStartCamera').innerHTML = '<i data-lucide="video-off" class="w-4 h-4"></i> Kamerayı Kapat';
+        badge.textContent = 'Canlı Kamera';
+        badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
+        lucide.createIcons();
+      } catch (err) {
+        badge.textContent = 'İzin Gerekli';
+        showToast('Kamera izni alınamadı. Güvenli https:// adresinden açın veya "Fotoğraf Çek / Yükle" kullanın.', true);
+      }
+    }
+
+    function stopCamera() {
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(t => t.stop());
+        mediaStream = null;
+      }
+      const video = document.getElementById('cameraVideo');
+      video.srcObject = null;
+      video.classList.add('hidden');
+      document.getElementById('cameraPlaceholder').classList.remove('hidden');
+      document.getElementById('cameraGuide').classList.add('hidden');
+      document.getElementById('btnCapture').disabled = true;
+      document.getElementById('btnStartCamera').innerHTML = '<i data-lucide="video" class="w-4 h-4"></i> Kamerayı Aç';
+      const badge = document.getElementById('cameraStatusBadge');
+      badge.textContent = 'Hazır';
+      badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600';
+      lucide.createIcons();
+    }
+
+    function captureFromVideo() {
+      const video = document.getElementById('cameraVideo');
+      if (!video.videoWidth) return;
+      const c = document.createElement('canvas');
+      c.width = video.videoWidth; c.height = video.videoHeight;
+      c.getContext('2d').drawImage(video, 0, 0);
+      processSourceCanvas(c);
+    }
+
+    function handlePhotoUpload(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        const img = new Image();
+        img.onload = function() {
+          const maxSide = 1400;
+          const sc = Math.min(1, maxSide / Math.max(img.width, img.height));
+          const c = document.createElement('canvas');
+          c.width = Math.round(img.width * sc);
+          c.height = Math.round(img.height * sc);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          processSourceCanvas(c);
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // =========================================================================
+    // 6. CORNER MANUAL ADJUSTMENT
+    // =========================================================================
+    function drawCornerAdjustCanvas() {
+      if (!lastSourceCanvas || !lastCorners) return;
+      const canvas = document.getElementById('cornerCanvas');
+      canvas.width = lastSourceCanvas.width;
+      canvas.height = lastSourceCanvas.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(lastSourceCanvas, 0, 0);
+
+      ctx.beginPath();
+      ctx.moveTo(lastCorners[0].x, lastCorners[0].y);
+      for (let i = 1; i < 4; i++) ctx.lineTo(lastCorners[i].x, lastCorners[i].y);
+      ctx.closePath();
+      ctx.lineWidth = Math.max(3, canvas.width * 0.005);
+      ctx.strokeStyle = '#22c55e';
+      ctx.stroke();
+
+      const handleR = Math.max(16, canvas.width * 0.028);
+      lastCorners.forEach((pt, idx) => {
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, handleR, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(34, 197, 94, 0.85)';
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `bold ${Math.round(handleR)}px Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(idx + 1), pt.x, pt.y);
+      });
+    }
+
+    function getCanvasPointerPos(canvas, e) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return {
+        x: ((clientX - rect.left) / rect.width) * canvas.width,
+        y: ((clientY - rect.top) / rect.height) * canvas.height
+      };
+    }
+
+    // =========================================================================
+    // 7. UI RENDERING
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function renderAll() {
+      renderHeaderSelectors();
+      renderScanBanner();
+      renderScanStudentSelect();
+      renderClassesTab();
+      renderResultsFilters();
+      renderResultsTab();
+      renderPrintTab();
+      if (currentDetected) renderScanResult();
+      lucide.createIcons();
+    }
+
+    function renderHeaderSelectors() {
+      const cls = getActiveClass();
+      const ex = getActiveExam();
+      document.getElementById('activeClassSelect').innerHTML = state.classes.map(c =>
+        `<option value="${c.id}" ${c.id === cls.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`
+      ).join('');
+      document.getElementById('activeExamSelect').innerHTML = cls.exams.map(e =>
+        `<option value="${e.id}" ${e.id === ex.id ? 'selected' : ''}>${escapeHtml(e.name)}</option>`
+      ).join('');
+    }
+
+    function renderScanBanner() {
+      const cls = getActiveClass();
+      const ex = getActiveExam();
+      const filledCount = ex.key.filter(Boolean).length;
+      const gradedCount = Object.keys(ex.results || {}).length;
+      const penaltyText = ex.penalty > 0 ? `${ex.penalty}Y = 1D` : 'Yanlış Götürmez';
+      const banner = document.getElementById('scanClassBanner');
+
+      if (isScanningForKey) {
+        banner.className = 'bg-emerald-50 rounded-2xl border border-emerald-300 p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm';
+        banner.innerHTML = `
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            <div>
+              <div class="text-xs sm:text-sm font-extrabold text-emerald-900">ANAHTAR OKUMA: ${escapeHtml(cls.name)} · ${escapeHtml(ex.name)}</div>
+              <div class="text-xs text-emerald-700">Doldurulmuş cevap anahtarı optiğini okutun; bu sınavın anahtarı otomatik kaydedilecek.</div>
+            </div>
+          </div>
+          <button type="button" id="btnCancelKeyScan" class="px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold">Normal Moda Dön</button>
+        `;
+        document.getElementById('scanModeHeading').textContent = 'Cevap Anahtarı Okut';
+        document.getElementById('btnSaveLabel').textContent = 'Bu Sınavın Anahtarı Olarak Kaydet';
+        document.getElementById('btnCancelKeyScan').addEventListener('click', () => {
+          isScanningForKey = false;
+          renderScanBanner();
+          if (currentDetected) renderScanResult();
+        });
+      } else {
+        banner.className = 'bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm';
+        banner.innerHTML = `
+          <div class="space-y-0.5">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-2 py-0.5 rounded-lg bg-blue-100 text-blue-800 text-xs font-extrabold">${escapeHtml(cls.name)}</span>
+              <span class="text-sm font-bold text-slate-900">${escapeHtml(ex.name)}</span>
+            </div>
+            <p class="text-xs text-slate-500">${ex.pointsPerQ} puan/soru · ${penaltyText} · ${gradedCount}/${cls.students.length} öğrenci okundu</p>
+          </div>
+          <span class="text-xs font-bold px-2.5 py-1 rounded-xl ${filledCount === 20 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'}">
+            Anahtar: ${filledCount}/20
+          </span>
+        `;
+        document.getElementById('scanModeHeading').textContent = 'Öğrenci Kağıdı Okuma';
+        document.getElementById('btnSaveLabel').textContent = 'Sonucu Öğrenciye Kaydet';
+      }
+    }
+
+    function renderScanStudentSelect() {
+      const cls = getActiveClass();
+      const ex = getActiveExam();
+      const sel = document.getElementById('scanStudentSelect');
+      const prev = sel.value;
+
+      let opts = '';
+      if (cls.students.length > 0) {
+        opts += cls.students.map(s => {
+          const hasRes = !!(ex.results && ex.results[s.id]);
+          const label = `${s.no ? s.no + ' — ' : ''}${s.name}${hasRes ? ' ✓ (Okundu: ' + ex.results[s.id].score + 'p)' : ''}`;
+          return `<option value="${s.id}">${escapeHtml(label)}</option>`;
+        }).join('');
+      }
+      opts += `<option value="__new__">+ Listede Olmayan Yeni Öğrenci Ekle...</option>`;
+      sel.innerHTML = opts;
+
+      // Auto-select first ungraded student if previous selection is invalid
+      const firstUngraded = cls.students.find(s => !(ex.results && ex.results[s.id]));
+      if (prev && (prev === '__new__' || cls.students.some(s => s.id === prev))) {
+        sel.value = prev;
+      } else if (firstUngraded) {
+        sel.value = firstUngraded.id;
+      } else if (cls.students.length > 0) {
+        sel.value = cls.students[0].id;
+      } else {
+        sel.value = '__new__';
+      }
+      toggleNewStudentFields();
+    }
+
+    function toggleNewStudentFields() {
+      const isNew = document.getElementById('scanStudentSelect').value === '__new__';
+      document.getElementById('scanNewStudentFields').classList.toggle('hidden', !isNew || isScanningForKey);
+      document.getElementById('scanStudentSelect').parentElement.classList.toggle('hidden', isScanningForKey);
+    }
+
+    function renderScanResult() {
+      const ex = getActiveExam();
+      if (!currentDetected) {
+        document.getElementById('scanResultEmpty').classList.remove('hidden');
+        document.getElementById('scanResultContent').classList.add('hidden');
+        return;
+      }
+      document.getElementById('scanResultEmpty').classList.add('hidden');
+      document.getElementById('scanResultContent').classList.remove('hidden');
+      toggleNewStudentFields();
+
+      drawVerificationOverlay(currentDetected, ex);
+      const g = gradeAnswers(currentDetected, ex);
+      document.getElementById('resCorrect').textContent = isScanningForKey ? currentDetected.filter(x => x && x !== 'DOUBLE').length : g.correct;
+      document.getElementById('resWrong').textContent = isScanningForKey ? '—' : g.wrong;
+      document.getElementById('resBlank').textContent = g.blank;
+      document.getElementById('resNet').textContent = isScanningForKey ? '—' : g.net;
+      document.getElementById('resScore').textContent = isScanningForKey ? 'ANAHTAR' : g.score;
+
+      const grid = document.getElementById('scannedAnswersGrid');
+      grid.innerHTML = currentDetected.map((ans, idx) => {
+        const keyAns = ex.key[idx] || '';
+        let style = 'bg-slate-100 text-slate-600 border-slate-200';
+        if (isScanningForKey) {
+          style = ans && ans !== 'DOUBLE' ? 'bg-blue-50 text-blue-800 border-blue-300' : 'bg-amber-50 text-amber-700 border-amber-200';
+        } else if (!ans || ans === 'DOUBLE') {
+          style = 'bg-amber-50 text-amber-800 border-amber-300';
+        } else if (keyAns && ans === keyAns) {
+          style = 'bg-emerald-50 text-emerald-800 border-emerald-300';
+        } else if (keyAns) {
+          style = 'bg-rose-50 text-rose-800 border-rose-300';
+        }
+        const disp = ans === 'DOUBLE' ? 'ÇİFT' : (ans || '—');
+        return `<button type="button" data-qidx="${idx}" class="scan-q-chip border rounded-lg py-1 px-1 text-[11px] font-bold flex items-center justify-between ${style}" title="Değiştirmek için dokunun">
+          <span class="opacity-65">${idx + 1}.</span><span>${disp}</span>
+        </button>`;
+      }).join('');
+
+      grid.querySelectorAll('.scan-q-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const qi = Number(btn.dataset.qidx);
+          const cycle = ['', 'A', 'B', 'C', 'D'];
+          const cur = currentDetected[qi] === 'DOUBLE' ? '' : currentDetected[qi];
+          currentDetected[qi] = cycle[(cycle.indexOf(cur) + 1) % cycle.length];
+          renderScanResult();
+        });
+      });
+    }
+
+    function renderClassesTab() {
+      const activeCls = getActiveClass();
+      const activeEx = getActiveExam();
+
+      // 1. Classes List
+      const list = document.getElementById('classesListContainer');
+      list.innerHTML = state.classes.map(c => {
+        const isSel = c.id === activeCls.id;
+        return `
+          <div class="p-3 rounded-xl border transition cursor-pointer ${isSel ? 'border-blue-600 bg-blue-50/70 ring-1 ring-blue-600' : 'border-slate-200 hover:border-slate-300 bg-white'}" data-select-class="${c.id}">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-1.5">
+                  <span class="font-extrabold text-sm text-slate-900">${escapeHtml(c.name)}</span>
+                  ${isSel ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-700 text-white">Seçili</span>' : ''}
+                </div>
+                <div class="text-[11px] text-slate-500 mt-0.5">${c.students.length} öğrenci · ${c.exams.length} sınav</div>
+              </div>
+              <div class="flex items-center gap-1">
+                <button type="button" data-cls-act="edit" data-id="${c.id}" class="p-1.5 rounded-lg hover:bg-white text-slate-500 hover:text-blue-700" title="Sınıf Adını Düzenle"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                <button type="button" data-cls-act="del" data-id="${c.id}" class="p-1.5 rounded-lg hover:bg-white text-slate-500 hover:text-rose-600" title="Sınıfı Sil"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      list.querySelectorAll('[data-select-class]').forEach(el => {
+        el.addEventListener('click', (e) => {
+          if (e.target.closest('button')) return;
+          state.activeClassId = el.dataset.selectClass;
+          const nextCls = getActiveClass();
+          state.activeExamId = nextCls.exams[0].id;
+          saveState();
+          renderAll();
+        });
+      });
+
+      list.querySelectorAll('button[data-cls-act]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const id = btn.dataset.id;
+          const act = btn.dataset.clsAct;
+          const cls = state.classes.find(x => x.id === id);
+          if (!cls) return;
+          if (act === 'edit') {
+            openClassModal(cls);
+          } else if (act === 'del') {
+            if (state.classes.length <= 1) {
+              showToast('En az 1 sınıf bulunmalıdır.', true);
+              return;
+            }
+            state.classes = state.classes.filter(x => x.id !== id);
+            if (state.activeClassId === id) {
+              state.activeClassId = state.classes[0].id;
+              state.activeExamId = state.classes[0].exams[0].id;
+            }
+            saveState();
+            renderAll();
+            showToast('Sınıf silindi.');
+          }
+        });
+      });
+
+      // 2. Student Roster for Active Class
+      document.getElementById('rosterTitle').textContent = `${activeCls.name} Öğrenci Listesi (${activeCls.students.length})`;
+      const rosterEl = document.getElementById('studentRosterList');
+      if (activeCls.students.length === 0) {
+        rosterEl.innerHTML = `<div class="p-4 text-center text-xs text-slate-400">Henüz öğrenci eklenmedi. Yukarıdan tek tek veya "Toplu Ekle" ile ekleyebilirsiniz.</div>`;
+      } else {
+        rosterEl.innerHTML = activeCls.students.map(s => `
+          <div class="flex items-center justify-between px-3 py-2 text-xs hover:bg-slate-50">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="font-mono font-bold text-slate-500 w-10 shrink-0">${escapeHtml(s.no || '—')}</span>
+              <span class="font-semibold text-slate-800 truncate">${escapeHtml(s.name)}</span>
+            </div>
+            <button type="button" data-del-stu="${s.id}" class="p-1 text-slate-400 hover:text-rose-600" title="Öğrenciyi Sil"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+          </div>
+        `).join('');
+
+        rosterEl.querySelectorAll('[data-del-stu]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const sid = btn.dataset.delStu;
+            activeCls.students = activeCls.students.filter(s => s.id !== sid);
+            activeCls.exams.forEach(ex => { if (ex.results) delete ex.results[sid]; });
+            saveState();
+            renderAll();
+            showToast('Öğrenci sınıf listesinden kaldırıldı.');
+          });
+        });
+      }
+
+      // 3. Exams List for Active Class
+      document.getElementById('examsCardTitle').textContent = `2. ${activeCls.name} Sınavları (${activeCls.exams.length})`;
+      const examsEl = document.getElementById('examsListContainer');
+      examsEl.innerHTML = activeCls.exams.map(ex => {
+        const isSel = ex.id === activeEx.id;
+        const filled = ex.key.filter(Boolean).length;
+        const resCount = Object.keys(ex.results || {}).length;
+        return `
+          <div class="p-3 rounded-xl border transition cursor-pointer ${isSel ? 'border-emerald-600 bg-emerald-50/70 ring-1 ring-emerald-600' : 'border-slate-200 hover:border-slate-300 bg-white'}" data-select-exam="${ex.id}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-extrabold text-xs sm:text-sm text-slate-900 truncate">${escapeHtml(ex.name)}</span>
+                  ${isSel ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-600 text-white shrink-0">Aktif</span>' : ''}
+                </div>
+                <div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(ex.date || '')} · Anahtar ${filled}/20 · ${resCount}/${activeCls.students.length} not</div>
+              </div>
+              <div class="flex items-center gap-0.5 shrink-0">
+                <button type="button" data-ex-act="edit" data-id="${ex.id}" class="p-1 rounded-lg hover:bg-white text-slate-500 hover:text-blue-700" title="Düzenle"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                <button type="button" data-ex-act="dup" data-id="${ex.id}" class="p-1 rounded-lg hover:bg-white text-slate-500 hover:text-blue-700" title="Kopyala"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                <button type="button" data-ex-act="del" data-id="${ex.id}" class="p-1 rounded-lg hover:bg-white text-slate-500 hover:text-rose-600" title="Sil"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      examsEl.querySelectorAll('[data-select-exam]').forEach(el => {
+        el.addEventListener('click', (e) => {
+          if (e.target.closest('button')) return;
+          state.activeExamId = el.dataset.selectExam;
+          saveState();
+          renderAll();
+        });
+      });
+
+      examsEl.querySelectorAll('button[data-ex-act]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const id = btn.dataset.id;
+          const act = btn.dataset.exAct;
+          const ex = activeCls.exams.find(x => x.id === id);
+          if (!ex) return;
+          if (act === 'edit') {
+            openExamModal(ex);
+          } else if (act === 'dup') {
+            const copy = {
+              id: 'exm_' + Date.now(),
+              name: ex.name + ' (Kopya)',
+              date: todayISO(),
+              pointsPerQ: ex.pointsPerQ,
+              penalty: ex.penalty,
+              key: [...ex.key],
+              results: {}
+            };
+            activeCls.exams.push(copy);
+            state.activeExamId = copy.id;
+            saveState();
+            renderAll();
+            showToast('Sınav kopyalandı (öğrenci listesi korundu).');
+          } else if (act === 'del') {
+            if (activeCls.exams.length <= 1) {
+              showToast('Her sınıfta en az 1 sınav bulunmalıdır.', true);
+              return;
+            }
+            activeCls.exams = activeCls.exams.filter(x => x.id !== id);
+            if (state.activeExamId === id) state.activeExamId = activeCls.exams[0].id;
+            saveState();
+            renderAll();
+            showToast('Sınav silindi.');
+          }
+        });
+      });
+
+      // 4. Answer Key Editor for Active Exam
+      const filledCount = activeEx.key.filter(Boolean).length;
+      document.getElementById('keyEditorTitle').textContent = `3. ${activeCls.name} · ${activeEx.name} Anahtarı`;
+      document.getElementById('keyEditorSubtitle').textContent = `${activeEx.pointsPerQ} puan/soru · ${activeEx.penalty > 0 ? activeEx.penalty + 'Y = 1D' : 'Yanlış götürmez'}`;
+      const badge = document.getElementById('keyCompletenessBadge');
+      badge.textContent = `${filledCount}/20`;
+      badge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full ' +
+        (filledCount === 20 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800');
+      document.getElementById('quickKeyInput').value = activeEx.key.map(k => k || '-').join('');
+
+      const grid = document.getElementById('answerKeyGrid');
+      const col1 = [], col2 = [];
+      for (let q = 0; q < QUESTION_COUNT; q++) {
+        const cur = activeEx.key[q] || '';
+        const rowHtml = `
+          <div class="flex items-center justify-between py-1.5 px-2.5 rounded-xl ${q % 2 === 1 ? 'bg-slate-50' : 'bg-white'} border border-slate-100">
+            <span class="w-7 text-xs font-extrabold text-slate-700">${q + 1}.</span>
+            <div class="flex items-center gap-2">
+              ${OPTS.map(opt => `<button type="button" data-kq="${q}" data-kopt="${opt}" class="bubble-key-btn ${cur === opt ? 'selected' : ''}">${opt}</button>`).join('')}
+            </div>
+          </div>
+        `;
+        if (q < 10) col1.push(rowHtml); else col2.push(rowHtml);
+      }
+      grid.innerHTML = `<div class="space-y-1.5">${col1.join('')}</div><div class="space-y-1.5">${col2.join('')}</div>`;
+
+      grid.querySelectorAll('.bubble-key-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const qi = Number(btn.dataset.kq);
+          const opt = btn.dataset.kopt;
+          activeEx.key[qi] = activeEx.key[qi] === opt ? '' : opt;
+          // Recalculate existing results for this exam when key changes
+          Object.keys(activeEx.results || {}).forEach(sid => {
+            const r = activeEx.results[sid];
+            const g = gradeAnswers(r.answers, activeEx);
+            Object.assign(r, g);
+          });
+          saveState();
+          renderClassesTab();
+          renderScanBanner();
+          renderResultsTab();
+          if (currentDetected) renderScanResult();
+        });
+      });
+    }
+
+    function renderResultsFilters() {
+      const clsFilter = document.getElementById('resultsClassFilter');
+      const prevCls = clsFilter.value;
+      clsFilter.innerHTML = state.classes.map(c =>
+        `<option value="${c.id}">${escapeHtml(c.name)} (${c.students.length} öğrenci)</option>`
+      ).join('');
+      if (state.classes.some(c => c.id === prevCls)) clsFilter.value = prevCls;
+      else clsFilter.value = state.activeClassId;
+
+      const selectedCls = state.classes.find(c => c.id === clsFilter.value) || getActiveClass();
+      const exFilter = document.getElementById('resultsExamFilter');
+      const prevEx = exFilter.value;
+      exFilter.innerHTML =
+        `<option value="__all__">Tüm Sınavlar (Genel Not Çizelgesi)</option>` +
+        selectedCls.exams.map(e => `<option value="${e.id}">${escapeHtml(e.name)}</option>`).join('');
+
+      if (prevEx === '__all__' || selectedCls.exams.some(e => e.id === prevEx)) {
+        exFilter.value = prevEx;
+      } else {
+        exFilter.value = selectedCls.exams.some(e => e.id === state.activeExamId) ? state.activeExamId : selectedCls.exams[0].id;
+      }
+    }
+
+    function renderResultsTab() {
+      const clsId = document.getElementById('resultsClassFilter').value || state.activeClassId;
+      const cls = state.classes.find(c => c.id === clsId) || getActiveClass();
+      const exVal = document.getElementById('resultsExamFilter').value || '__all__';
+
+      const thead = document.getElementById('resultsTableHead');
+      const tbody = document.getElementById('resultsTableBody');
+      const analysisCard = document.getElementById('itemAnalysisCard');
+
+      if (exVal === '__all__') {
+        // MULTI-EXAM GRADEBOOK MATRIX VIEW
+        analysisCard.classList.add('hidden');
+        document.getElementById('resultsTableTitle').textContent = `${cls.name} — Genel Sınav Not Çizelgesi`;
+        document.getElementById('resultsCountLabel').textContent = `${cls.students.length} öğrenci · ${cls.exams.length} sınav`;
+        document.getElementById('kpiCountLabel').textContent = 'Toplam Sınav / Öğrenci';
+        document.getElementById('kpiCount').textContent = `${cls.exams.length} / ${cls.students.length}`;
+
+        const allScores = [];
+        cls.exams.forEach(ex => {
+          cls.students.forEach(s => {
+            if (ex.results && ex.results[s.id]) allScores.push(ex.results[s.id].score);
+          });
+        });
+        document.getElementById('kpiAvg').textContent = allScores.length ? (allScores.reduce((a, b) => a + b, 0) / allScores.length).toFixed(1) : '0.0';
+        document.getElementById('kpiMax').textContent = allScores.length ? Math.max(...allScores) : '0';
+        document.getElementById('kpiMin').textContent = allScores.length ? Math.min(...allScores) : '0';
+
+        thead.innerHTML = `
+          <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+            <th class="py-2.5 px-3 font-bold">No</th>
+            <th class="py-2.5 px-3 font-bold">Ad Soyad</th>
+            ${cls.exams.map(e => `<th class="py-2.5 px-3 font-bold text-center whitespace-nowrap">${escapeHtml(e.name)}</th>`).join('')}
+            <th class="py-2.5 px-3 font-bold text-right">Ortalama</th>
+          </tr>
+        `;
+
+        if (cls.students.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="${cls.exams.length + 3}" class="py-8 text-center text-slate-400 text-xs">Bu sınıfta henüz öğrenci yok.</td></tr>`;
+        } else {
+          tbody.innerHTML = cls.students.map(s => {
+            const stuScores = [];
+            const cells = cls.exams.map(ex => {
+              const r = ex.results && ex.results[s.id];
+              if (r) {
+                stuScores.push(r.score);
+                return `<td class="py-2.5 px-3 text-center">
+                  <button type="button" data-mat-edit="${ex.id}::${s.id}" class="font-extrabold text-blue-700 hover:underline">${r.score}</button>
+                </td>`;
+              }
+              return `<td class="py-2.5 px-3 text-center">
+                <button type="button" data-mat-edit="${ex.id}::${s.id}" class="text-xs text-slate-400 hover:text-blue-600 font-semibold">+ Gir</button>
+              </td>`;
+            }).join('');
+            const avg = stuScores.length ? (stuScores.reduce((a, b) => a + b, 0) / stuScores.length).toFixed(1) : '—';
+            return `
+              <tr class="hover:bg-slate-50">
+                <td class="py-2.5 px-3 font-mono font-semibold text-slate-600">${escapeHtml(s.no || '—')}</td>
+                <td class="py-2.5 px-3 font-bold text-slate-900 whitespace-nowrap">${escapeHtml(s.name)}</td>
+                ${cells}
+                <td class="py-2.5 px-3 text-right font-extrabold text-emerald-700">${avg}</td>
+              </tr>
+            `;
+          }).join('');
+
+          tbody.querySelectorAll('[data-mat-edit]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const [eid, sid] = btn.dataset.matEdit.split('::');
+              openManualResultModal(cls.id, eid, sid);
+            });
+          });
+        }
+        return;
+      }
+
+      // SINGLE EXAM VIEW
+      const ex = cls.exams.find(e => e.id === exVal) || cls.exams[0];
+      analysisCard.classList.remove('hidden');
+      document.getElementById('resultsTableTitle').textContent = `${cls.name} · ${ex.name} Sonuçları`;
+      document.getElementById('kpiCountLabel').textContent = 'Okunan / Öğrenci';
+
+      const gradedRecords = cls.students.map(s => ex.results && ex.results[s.id]).filter(Boolean);
+      document.getElementById('kpiCount').textContent = `${gradedRecords.length} / ${cls.students.length}`;
+      document.getElementById('resultsCountLabel').textContent = `${gradedRecords.length} okundu / ${cls.students.length} öğrenci`;
+
+      if (gradedRecords.length === 0) {
+        document.getElementById('kpiAvg').textContent = '0.0';
+        document.getElementById('kpiMax').textContent = '0';
+        document.getElementById('kpiMin').textContent = '0';
+      } else {
+        const scores = gradedRecords.map(r => r.score);
+        document.getElementById('kpiAvg').textContent = (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1);
+        document.getElementById('kpiMax').textContent = Math.max(...scores);
+        document.getElementById('kpiMin').textContent = Math.min(...scores);
+      }
+
+      thead.innerHTML = `
+        <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+          <th class="py-2.5 px-3 font-bold">No</th>
+          <th class="py-2.5 px-3 font-bold">Ad Soyad</th>
+          <th class="py-2.5 px-3 font-bold text-center">Doğru</th>
+          <th class="py-2.5 px-3 font-bold text-center">Yanlış</th>
+          <th class="py-2.5 px-3 font-bold text-center">Boş</th>
+          <th class="py-2.5 px-3 font-bold text-center">Net</th>
+          <th class="py-2.5 px-3 font-bold text-right">Puan</th>
+          <th class="py-2.5 px-3 font-bold text-right">İşlem</th>
+        </tr>
+      `;
+
+      if (cls.students.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400 text-xs">Bu sınıfta henüz öğrenci yok. "Sınıflar, Öğrenciler & Sınavlar" sekmesinden öğrenci ekleyin.</td></tr>`;
+      } else {
+        tbody.innerHTML = cls.students.map(s => {
+          const r = ex.results && ex.results[s.id];
+          if (!r) {
+            return `
+              <tr class="hover:bg-slate-50">
+                <td class="py-2.5 px-3 font-mono font-semibold text-slate-500">${escapeHtml(s.no || '—')}</td>
+                <td class="py-2.5 px-3 font-bold text-slate-700">${escapeHtml(s.name)}</td>
+                <td colspan="5" class="py-2.5 px-3 text-center text-xs text-slate-400 italic">Henüz okunmadı</td>
+                <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                  <button type="button" data-res-manual="${s.id}" class="text-xs font-bold text-blue-700 hover:underline">Sonuç Gir</button>
+                </td>
+              </tr>
+            `;
+          }
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2.5 px-3 font-mono font-semibold text-slate-600">${escapeHtml(s.no || '—')}</td>
+              <td class="py-2.5 px-3 font-bold text-slate-900">${escapeHtml(s.name)}</td>
+              <td class="py-2.5 px-3 text-center font-bold text-emerald-700">${r.correct}</td>
+              <td class="py-2.5 px-3 text-center font-bold text-rose-600">${r.wrong}</td>
+              <td class="py-2.5 px-3 text-center font-semibold text-amber-700">${r.blank}</td>
+              <td class="py-2.5 px-3 text-center font-bold text-slate-700">${r.net}</td>
+              <td class="py-2.5 px-3 text-right font-extrabold text-blue-700">${r.score}</td>
+              <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                <button type="button" data-res-view="${s.id}" class="text-xs font-semibold text-blue-700 hover:underline mr-2">Detay</button>
+                <button type="button" data-res-manual="${s.id}" class="text-xs font-semibold text-slate-600 hover:underline mr-2">Düzenle</button>
+                <button type="button" data-res-del="${s.id}" class="text-xs font-semibold text-rose-600 hover:underline">Sil</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        tbody.querySelectorAll('[data-res-view]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const stu = cls.students.find(x => x.id === btn.dataset.resView);
+            const rec = ex.results && ex.results[btn.dataset.resView];
+            if (stu && rec) openDetailModal(stu, rec, cls, ex);
+          });
+        });
+        tbody.querySelectorAll('[data-res-manual]').forEach(btn => {
+          btn.addEventListener('click', () => openManualResultModal(cls.id, ex.id, btn.dataset.resManual));
+        });
+        tbody.querySelectorAll('[data-res-del]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            delete ex.results[btn.dataset.resDel];
+            saveState();
+            renderAll();
+            showToast('Bu sınavdaki öğrenci sonucu silindi.');
+          });
+        });
+      }
+
+      // Item Analysis
+      const analysisEl = document.getElementById('itemAnalysisGrid');
+      analysisEl.innerHTML = Array.from({ length: QUESTION_COUNT }, (_, q) => {
+        const keyAns = ex.key[q] || '—';
+        let pct = 0;
+        if (gradedRecords.length > 0 && keyAns !== '—') {
+          const rightCnt = gradedRecords.filter(r => r.answers && r.answers[q] === keyAns).length;
+          pct = Math.round((rightCnt / gradedRecords.length) * 100);
+        }
+        const barColor = gradedRecords.length === 0 ? 'bg-slate-200' : (pct >= 70 ? 'bg-emerald-500' : pct >= 45 ? 'bg-amber-400' : 'bg-rose-500');
+        return `
+          <div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-extrabold text-slate-800">S${q + 1} <span class="text-blue-700">(${keyAns})</span></span>
+              <span class="font-bold text-slate-600">${gradedRecords.length ? '%' + pct : '—'}</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+              <div class="h-full ${barColor} transition-all" style="width:${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function buildPrintableOmrSvg() {
+      const W = 900, H = 1100, OX = 50, OY = 50;
+      let p = [];
+      p.push(`<rect x="50" y="50" width="900" height="1100" fill="none" stroke="#e2e8f0" stroke-width="2" stroke-dasharray="10,10"/>`);
+      p.push(`<line x1="500" y1="105" x2="500" y2="1085" stroke="#cbd5e1" stroke-width="2"/>`);
+      [[50,50],[950,50],[950,1150],[50,1150]].forEach(([cx,cy]) => {
+        p.push(`<rect x="${cx-32}" y="${cy-32}" width="64" height="64" fill="#000000"/>`);
+      });
+      const hy = OY + 0.062 * H;
+      for (let col = 0; col < 2; col++) {
+        const baseU = col === 0 ? 0.175 : 0.670;
+        const nx = OX + (col === 0 ? 0.085 : 0.580) * W;
+        p.push(`<text x="${nx}" y="${hy}" text-anchor="middle" dominant-baseline="central" font-size="30" font-weight="700" fill="#334155">NO</text>`);
+        for (let oi = 0; oi < 4; oi++) {
+          const cx = OX + (baseU + oi * 0.080) * W;
+          p.push(`<text x="${cx}" y="${hy}" text-anchor="middle" dominant-baseline="central" font-size="32" font-weight="800" fill="#0f172a">${OPTS[oi]}</text>`);
+        }
+      }
+      for (let row = 0; row < 10; row++) {
+        const cy = OY + (0.130 + row * 0.084) * H;
+        if (row % 2 === 1) {
+          p.push(`<rect x="92" y="${cy-34}" width="394" height="68" rx="8" fill="#f8fafc"/>`);
+          p.push(`<rect x="514" y="${cy-34}" width="394" height="68" rx="8" fill="#f8fafc"/>`);
+        }
+        for (let col = 0; col < 2; col++) {
+          const q = col * 10 + row + 1;
+          const nx = OX + (col === 0 ? 0.085 : 0.580) * W;
+          p.push(`<text x="${nx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-size="32" font-weight="700" fill="#0f172a">${q}.</text>`);
+          const baseU = col === 0 ? 0.175 : 0.670;
+          for (let oi = 0; oi < 4; oi++) {
+            const cx = OX + (baseU + oi * 0.080) * W;
+            p.push(`<circle cx="${cx}" cy="${cy}" r="25" fill="#ffffff" stroke="#334155" stroke-width="3.2"/>`);
+            p.push(`<text x="${cx}" y="${cy+1}" text-anchor="middle" dominant-baseline="central" font-size="30" font-weight="600" fill="#94a3b8">${OPTS[oi]}</text>`);
+          }
+        }
+      }
+      return `<svg viewBox="0 0 1000 1200" class="w-full h-auto block" xmlns="http://www.w3.org/2000/svg">${p.join('')}</svg>`;
+    }
+
+    function buildPrintableCardHtml() {
+      return `
+        <div class="border border-slate-400 rounded-xl p-3 bg-white flex flex-col justify-between">
+          <div>
+            <div class="flex justify-between items-baseline border-b-2 border-slate-900 pb-1 mb-2">
+              <span class="font-extrabold text-sm text-slate-900">OPTİK CEVAP FORMU</span>
+              <span class="text-xs font-semibold text-slate-600">20 Soru · A–B–C–D</span>
+            </div>
+            <div class="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs font-semibold text-slate-700 mb-2">
+              <div class="flex items-end gap-1"><span>Ad Soyad:</span><span class="flex-1 border-b border-slate-500 h-4"></span></div>
+              <div class="flex items-end gap-1"><span>Sınıf:</span><span class="flex-1 border-b border-slate-500 h-4"></span></div>
+              <div class="flex items-end gap-1"><span>No:</span><span class="flex-1 border-b border-slate-500 h-4"></span></div>
+              <div class="flex items-end gap-1"><span>Sınav:</span><span class="flex-1 border-b border-slate-500 h-4"></span></div>
+            </div>
+          </div>
+          ${buildPrintableOmrSvg()}
+        </div>
+      `;
+    }
+
+    function renderPrintTab() {
+      const mode = document.getElementById('printLayoutSelect').value;
+      const area = document.getElementById('print-area');
+      if (mode === 'single') area.innerHTML = `<div class="print-sheet-single">${buildPrintableCardHtml()}</div>`;
+      else area.innerHTML = `<div class="print-sheet-dual">${buildPrintableCardHtml()}<div class="cut-divider"></div>${buildPrintableCardHtml()}</div>`;
+    }
+
+    // =========================================================================
+    // 8. MODALS & CSV EXPORT
+    // =========================================================================
+    function openClassModal(existingCls) {
+      editingClassId = existingCls ? existingCls.id : null;
+      document.getElementById('classModalTitle').textContent = existingCls ? 'Sınıf Adını Düzenle' : 'Yeni Sınıf Ekle';
+      document.getElementById('modalClassName').value = existingCls ? existingCls.name : '';
+      document.getElementById('modalInitialExamName').value = '1. Yazılı';
+      document.getElementById('modalInitialExamWrap').classList.toggle('hidden', !!existingCls);
+      const m = document.getElementById('classModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+      document.getElementById('modalClassName').focus();
+    }
+
+    function closeClassModal() {
+      const m = document.getElementById('classModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+
+    function openExamModal(existingEx) {
+      editingExamId = existingEx ? existingEx.id : null;
+      const cls = getActiveClass();
+      document.getElementById('examModalTitle').textContent = existingEx ? `${cls.name} — Sınavı Düzenle` : `${cls.name} — Yeni Sınav Ekle`;
+      document.getElementById('modalExamName').value = existingEx ? existingEx.name : '';
+      document.getElementById('modalExamDate').value = existingEx ? (existingEx.date || todayISO()) : todayISO();
+      document.getElementById('modalPointsPerQ').value = existingEx ? existingEx.pointsPerQ : 5;
+      document.getElementById('modalPenalty').value = existingEx ? String(existingEx.penalty) : '0';
+      const m = document.getElementById('examModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+      document.getElementById('modalExamName').focus();
+    }
+
+    function closeExamModal() {
+      const m = document.getElementById('examModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+
+    function openManualResultModal(clsId, examId, stuId) {
+      const cls = state.classes.find(c => c.id === clsId);
+      const ex = cls && cls.exams.find(e => e.id === examId);
+      const stu = cls && cls.students.find(s => s.id === stuId);
+      if (!cls || !ex || !stu) return;
+
+      const existing = ex.results && ex.results[stuId];
+      manualTarget = {
+        clsId, examId, stuId,
+        answers: existing ? [...existing.answers] : Array(QUESTION_COUNT).fill('')
+      };
+      document.getElementById('manualModalTitle').textContent = `${stu.no ? stu.no + ' — ' : ''}${stu.name}`;
+      document.getElementById('manualModalSub').textContent = `${cls.name} · ${ex.name} (Cevapları dokunarak girin)`;
+      renderManualModalGrid(ex);
+      const m = document.getElementById('manualResultModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+
+    function renderManualModalGrid(ex) {
+      const grid = document.getElementById('manualAnswersGrid');
+      grid.innerHTML = Array.from({ length: QUESTION_COUNT }, (_, q) => {
+        const cur = manualTarget.answers[q] || '';
+        const keyAns = ex.key[q] || '';
+        return `
+          <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50/70">
+            <span class="text-xs font-extrabold text-slate-700 w-10">${q + 1}. <span class="text-[10px] font-semibold text-blue-600">(${keyAns || '-'})</span></span>
+            <div class="flex gap-1.5">
+              ${OPTS.map(opt => `<button type="button" data-mq="${q}" data-mopt="${opt}" class="bubble-key-btn ${cur === opt ? 'selected' : ''}" style="width:28px;height:28px;font-size:0.75rem">${opt}</button>`).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('button[data-mq]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const qi = Number(btn.dataset.mq);
+          const opt = btn.dataset.mopt;
+          manualTarget.answers[qi] = manualTarget.answers[qi] === opt ? '' : opt;
+          renderManualModalGrid(ex);
+        });
+      });
+
+      const g = gradeAnswers(manualTarget.answers, ex);
+      document.getElementById('manualLiveSummary').textContent = `D: ${g.correct} · Y: ${g.wrong} · B: ${g.blank} · Net: ${g.net} · Puan: ${g.score}`;
+    }
+
+    function closeManualModal() {
+      const m = document.getElementById('manualResultModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+      manualTarget = null;
+    }
+
+    function openDetailModal(stu, rec, cls, ex) {
+      document.getElementById('detailModalTitle').textContent = `${stu.name} (${stu.no || 'No yok'})`;
+      document.getElementById('detailModalSub').textContent = `${cls.name} · ${ex.name} · D: ${rec.correct}, Y: ${rec.wrong}, B: ${rec.blank}, Puan: ${rec.score}`;
+      document.getElementById('detailModalBody').innerHTML = Array.from({ length: QUESTION_COUNT }, (_, q) => {
+        const ans = rec.answers[q] || '—';
+        const key = ex.key[q] || '—';
+        const ok = ans !== '—' && ans !== 'DOUBLE' && ans === key;
+        const clsColor = ok ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : (ans === '—' || ans === 'DOUBLE' ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-rose-50 border-rose-200 text-rose-800');
+        return `<div class="border rounded-lg p-1.5 text-center text-xs ${clsColor}">
+          <div class="font-bold">S${q + 1}</div>
+          <div class="font-extrabold">${ans === 'DOUBLE' ? 'ÇİFT' : ans} <span class="font-normal opacity-70">/ ${key}</span></div>
+        </div>`;
+      }).join('');
+      const m = document.getElementById('detailModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+
+    function exportCsv() {
+      const clsId = document.getElementById('resultsClassFilter').value || state.activeClassId;
+      const cls = state.classes.find(c => c.id === clsId) || getActiveClass();
+      const exVal = document.getElementById('resultsExamFilter').value || '__all__';
+      if (cls.students.length === 0) {
+        showToast('Dışa aktarılacak öğrenci yok.', true);
+        return;
+      }
+
+      let lines = [];
+      let filename = '';
+      if (exVal === '__all__') {
+        const headers = ['Sınıf', 'Öğrenci No', 'Ad Soyad', ...cls.exams.map(e => e.name), 'Ortalama'];
+        lines.push(headers.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(';'));
+        cls.students.forEach(s => {
+          const scores = [];
+          const cols = cls.exams.map(e => {
+            const r = e.results && e.results[s.id];
+            if (r) { scores.push(r.score); return String(r.score).replace('.', ','); }
+            return '';
+          });
+          const avg = scores.length ? (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1).replace('.', ',') : '';
+          lines.push([cls.name, s.no || '', s.name, ...cols, avg].map(v => '"' + String(v).replace(/"/g, '""') + '"').join(';'));
+        });
+        filename = `${cls.name}_genel_not_cizelgesi.csv`;
+      } else {
+        const ex = cls.exams.find(e => e.id === exVal) || cls.exams[0];
+        const headers = ['Sınıf', 'Sınav', 'Öğrenci No', 'Ad Soyad', 'Doğru', 'Yanlış', 'Boş', 'Net', 'Puan', ...Array.from({ length: 20 }, (_, i) => 'S' + (i + 1))];
+        lines.push(headers.join(';'));
+        cls.students.forEach(s => {
+          const r = ex.results && ex.results[s.id];
+          const row = r
+            ? [cls.name, ex.name, s.no || '', s.name, r.correct, r.wrong, r.blank, String(r.net).replace('.', ','), String(r.score).replace('.', ','), ...(r.answers || [])]
+            : [cls.name, ex.name, s.no || '', s.name, '', '', '', '', '', ...Array(20).fill('')];
+          lines.push(row.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(';'));
+        });
+        filename = `${cls.name}_${ex.name}_sonuclar.csv`;
+      }
+
+      const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename.replace(/\s+/g, '_');
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast('Excel (CSV) dosyası indirildi.');
+    }
+
+    // =========================================================================
+    // 9. EVENT LISTENERS
+    // =========================================================================
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('hidden', p.id !== 'tab-' + tabName));
+      if (tabName !== 'scan' && mediaStream) stopCamera();
+      lucide.createIcons();
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById('activeClassSelect').addEventListener('change', (e) => {
+      state.activeClassId = e.target.value;
+      const cls = getActiveClass();
+      state.activeExamId = cls.exams[0].id;
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById('activeExamSelect').addEventListener('change', (e) => {
+      state.activeExamId = e.target.value;
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById('scanStudentSelect').addEventListener('change', toggleNewStudentFields);
+
+    document.getElementById('btnStartCamera').addEventListener('click', () => {
+      if (mediaStream) stopCamera(); else startCamera();
+    });
+    document.getElementById('btnCapture').addEventListener('click', captureFromVideo);
+    document.getElementById('filePhotoInput').addEventListener('change', (e) => {
+      handlePhotoUpload(e.target.files[0]);
+      e.target.value = '';
+    });
+    document.getElementById('btnTestSample').addEventListener('click', generateAndScanSampleForm);
+
+    document.getElementById('sensitivitySlider').addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      document.getElementById('sensitivityVal').textContent = '%' + val;
+      if (lastBubbleScores) {
+        currentDetected = classifyAnswers(lastBubbleScores, val);
+        renderScanResult();
+      }
+    });
+
+    document.getElementById('btnToggleCornerAdjust').addEventListener('click', () => {
+      const box = document.getElementById('cornerAdjustBox');
+      box.classList.toggle('hidden');
+      if (!box.classList.contains('hidden')) drawCornerAdjustCanvas();
+    });
+    document.getElementById('btnCloseCornerAdjust').addEventListener('click', () => {
+      document.getElementById('cornerAdjustBox').classList.add('hidden');
+    });
+
+    const cornerCanvas = document.getElementById('cornerCanvas');
+    function onCornerDown(e) {
+      if (!lastCorners) return;
+      e.preventDefault();
+      const pt = getCanvasPointerPos(cornerCanvas, e);
+      let best = -1, minD = Math.max(40, cornerCanvas.width * 0.08);
+      lastCorners.forEach((c, i) => {
+        const d = Math.hypot(c.x - pt.x, c.y - pt.y);
+        if (d < minD) { minD = d; best = i; }
+      });
+      dragCornerIdx = best;
+    }
+    function onCornerMove(e) {
+      if (dragCornerIdx < 0 || !lastCorners) return;
+      e.preventDefault();
+      const pt = getCanvasPointerPos(cornerCanvas, e);
+      lastCorners[dragCornerIdx] = {
+        x: Math.max(0, Math.min(cornerCanvas.width, pt.x)),
+        y: Math.max(0, Math.min(cornerCanvas.height, pt.y))
+      };
+      drawCornerAdjustCanvas();
+    }
+    function onCornerUp() {
+      if (dragCornerIdx >= 0) { dragCornerIdx = -1; runExtractionFromCorners(); }
+    }
+    cornerCanvas.addEventListener('mousedown', onCornerDown);
+    cornerCanvas.addEventListener('mousemove', onCornerMove);
+    window.addEventListener('mouseup', onCornerUp);
+    cornerCanvas.addEventListener('touchstart', onCornerDown, { passive: false });
+    cornerCanvas.addEventListener('touchmove', onCornerMove, { passive: false });
+    window.addEventListener('touchend', onCornerUp);
+
+    document.getElementById('btnSaveResult').addEventListener('click', () => {
+      if (!currentDetected) return;
+      const cls = getActiveClass();
+      const ex = getActiveExam();
+      if (isScanningForKey) {
+        ex.key = currentDetected.map(a => (OPTS.includes(a) ? a : ''));
+        isScanningForKey = false;
+        currentDetected = null;
+        saveState();
+        renderAll();
+        switchTab('classes');
+        showToast(`${cls.name} · ${ex.name} cevap anahtarı güncellendi!`);
+        return;
+      }
+
+      let stuId = document.getElementById('scanStudentSelect').value;
+      let stuObj = null;
+      if (stuId === '__new__') {
+        const name = document.getElementById('studentNameInput').value.trim();
+        const no = document.getElementById('studentNoInput').value.trim();
+        if (!name) {
+          showToast('Lütfen yeni öğrencinin adını soyadını yazın.', true);
+          return;
+        }
+        stuObj = { id: 'stu_' + Date.now(), no, name };
+        cls.students.push(stuObj);
+        stuId = stuObj.id;
+        document.getElementById('studentNameInput').value = '';
+        document.getElementById('studentNoInput').value = '';
+      } else {
+        stuObj = cls.students.find(s => s.id === stuId);
+      }
+
+      if (!stuObj) {
+        showToast('Lütfen bir öğrenci seçin.', true);
+        return;
+      }
+
+      const g = gradeAnswers(currentDetected, ex);
+      if (!ex.results) ex.results = {};
+      ex.results[stuId] = {
+        correct: g.correct,
+        wrong: g.wrong,
+        blank: g.blank,
+        net: g.net,
+        score: g.score,
+        answers: [...currentDetected],
+        date: new Date().toISOString()
+      };
+      saveState();
+      currentDetected = null;
+      lastBubbleScores = null;
+      renderAll();
+      showToast(`${stuObj.name} (${g.score} puan) → ${ex.name} kaydedildi!`);
+    });
+
+    document.getElementById('btnDiscardScan').addEventListener('click', () => {
+      currentDetected = null;
+      lastBubbleScores = null;
+      document.getElementById('cornerAdjustBox').classList.add('hidden');
+      renderScanResult();
+    });
+
+    // Classes & Roster & Exam Modal events
+    document.getElementById('btnOpenNewClassModal').addEventListener('click', () => openClassModal(null));
+    document.getElementById('btnCloseClassModal').addEventListener('click', closeClassModal);
+    document.getElementById('btnCancelClassModal').addEventListener('click', closeClassModal);
+    document.getElementById('btnSubmitClassModal').addEventListener('click', () => {
+      const name = document.getElementById('modalClassName').value.trim();
+      if (!name) { showToast('Lütfen bir sınıf adı girin (örn: 8-A).', true); return; }
+      if (editingClassId) {
+        const cls = state.classes.find(c => c.id === editingClassId);
+        if (cls) cls.name = name;
+        showToast('Sınıf adı güncellendi.');
+      } else {
+        const initExamName = document.getElementById('modalInitialExamName').value.trim() || '1. Sınav';
+        const exId = 'exm_' + Date.now();
+        const newCls = {
+          id: 'cls_' + Date.now(),
+          name,
+          students: [],
+          exams: [{
+            id: exId,
+            name: initExamName,
+            date: todayISO(),
+            pointsPerQ: 5,
+            penalty: 0,
+            key: Array(QUESTION_COUNT).fill(''),
+            results: {}
+          }]
+        };
+        state.classes.push(newCls);
+        state.activeClassId = newCls.id;
+        state.activeExamId = exId;
+        showToast(`${name} sınıfı oluşturuldu. Şimdi öğrencileri ve sınavları ekleyebilirsiniz.`);
+      }
+      saveState();
+      closeClassModal();
+      renderAll();
+    });
+
+    // Quick single student add
+    document.getElementById('btnQuickAddStudent').addEventListener('click', () => {
+      const no = document.getElementById('quickStuNo').value.trim();
+      const name = document.getElementById('quickStuName').value.trim();
+      if (!name) { showToast('Öğrenci adı soyadı girin.', true); return; }
+      const cls = getActiveClass();
+      cls.students.push({ id: 'stu_' + Date.now() + '_' + Math.floor(Math.random() * 1000), no, name });
+      document.getElementById('quickStuNo').value = '';
+      document.getElementById('quickStuName').value = '';
+      saveState();
+      renderAll();
+      showToast(`${name} sınıf listesine eklendi.`);
+    });
+
+    // Bulk student add modal
+    document.getElementById('btnOpenBulkStudentModal').addEventListener('click', () => {
+      document.getElementById('bulkStudentTextarea').value = '';
+      const m = document.getElementById('bulkStudentModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+      document.getElementById('bulkStudentTextarea').focus();
+    });
+    function closeBulkModal() {
+      const m = document.getElementById('bulkStudentModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+    document.getElementById('btnCloseBulkModal').addEventListener('click', closeBulkModal);
+    document.getElementById('btnCancelBulkModal').addEventListener('click', closeBulkModal);
+    document.getElementById('btnSubmitBulkModal').addEventListener('click', () => {
+      const raw = document.getElementById('bulkStudentTextarea').value;
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (!lines.length) { showToast('En az bir öğrenci satırı girin.', true); return; }
+      const cls = getActiveClass();
+      let added = 0;
+      lines.forEach((line, idx) => {
+        const match = line.match(/^(\d+)[\s\t,;-]+(.+)$/);
+        const no = match ? match[1].trim() : '';
+        const name = match ? match[2].trim() : line;
+        if (name) {
+          cls.students.push({ id: 'stu_' + Date.now() + '_' + idx, no, name });
+          added++;
+        }
+      });
+      saveState();
+      closeBulkModal();
+      renderAll();
+      showToast(`${added} öğrenci ${cls.name} sınıfına eklendi.`);
+    });
+
+    // Exam modal events
+    document.getElementById('btnOpenNewExamModal').addEventListener('click', () => openExamModal(null));
+    document.getElementById('btnCloseExamModal').addEventListener('click', closeExamModal);
+    document.getElementById('btnCancelExamModal').addEventListener('click', closeExamModal);
+    document.getElementById('btnSubmitExamModal').addEventListener('click', () => {
+      const name = document.getElementById('modalExamName').value.trim();
+      const date = document.getElementById('modalExamDate').value || todayISO();
+      const pointsPerQ = Number(document.getElementById('modalPointsPerQ').value) || 5;
+      const penalty = Number(document.getElementById('modalPenalty').value) || 0;
+      if (!name) { showToast('Lütfen sınav adını girin.', true); return; }
+      const cls = getActiveClass();
+      if (editingExamId) {
+        const ex = cls.exams.find(e => e.id === editingExamId);
+        if (ex) {
+          ex.name = name; ex.date = date; ex.pointsPerQ = pointsPerQ; ex.penalty = penalty;
+          Object.keys(ex.results || {}).forEach(sid => {
+            Object.assign(ex.results[sid], gradeAnswers(ex.results[sid].answers, ex));
+          });
+        }
+        showToast('Sınav ayarları güncellendi.');
+      } else {
+        const newEx = {
+          id: 'exm_' + Date.now(),
+          name, date, pointsPerQ, penalty,
+          key: Array(QUESTION_COUNT).fill(''),
+          results: {}
+        };
+        cls.exams.push(newEx);
+        state.activeExamId = newEx.id;
+        showToast(`${name} eklendi! ${cls.name} öğrencileri otomatik hazır.`);
+      }
+      saveState();
+      closeExamModal();
+      renderAll();
+    });
+
+    // Key controls
+    document.getElementById('btnApplyQuickKey').addEventListener('click', () => {
+      const raw = document.getElementById('quickKeyInput').value.toUpperCase().replace(/[^ABCD-]/g, '');
+      const ex = getActiveExam();
+      for (let i = 0; i < QUESTION_COUNT; i++) {
+        const ch = raw[i];
+        ex.key[i] = OPTS.includes(ch) ? ch : '';
+      }
+      Object.keys(ex.results || {}).forEach(sid => {
+        Object.assign(ex.results[sid], gradeAnswers(ex.results[sid].answers, ex));
+      });
+      saveState();
+      renderAll();
+      showToast('Cevap anahtarı uygulandı.');
+    });
+
+    document.getElementById('btnClearKey').addEventListener('click', () => {
+      const ex = getActiveExam();
+      ex.key = Array(QUESTION_COUNT).fill('');
+      saveState();
+      renderAll();
+      showToast('Cevap anahtarı temizlendi.');
+    });
+
+    document.getElementById('btnScanKeyMode').addEventListener('click', () => {
+      isScanningForKey = true;
+      currentDetected = null;
+      switchTab('scan');
+      renderScanBanner();
+      renderScanResult();
+    });
+
+    // Manual result modal events
+    document.getElementById('btnCloseManualModal').addEventListener('click', closeManualModal);
+    document.getElementById('btnCancelManualModal').addEventListener('click', closeManualModal);
+    document.getElementById('btnSaveManualModal').addEventListener('click', () => {
+      if (!manualTarget) return;
+      const cls = state.classes.find(c => c.id === manualTarget.clsId);
+      const ex = cls && cls.exams.find(e => e.id === manualTarget.examId);
+      if (!ex) return;
+      const g = gradeAnswers(manualTarget.answers, ex);
+      if (!ex.results) ex.results = {};
+      ex.results[manualTarget.stuId] = {
+        ...g,
+        answers: [...manualTarget.answers],
+        date: new Date().toISOString()
+      };
+      saveState();
+      closeManualModal();
+      renderAll();
+      showToast('Öğrenci sonucu kaydedildi.');
+    });
+
+    // Results tab events
+    document.getElementById('resultsClassFilter').addEventListener('change', () => {
+      renderResultsFilters();
+      renderResultsTab();
+    });
+    document.getElementById('resultsExamFilter').addEventListener('change', renderResultsTab);
+    document.getElementById('btnExportCsv').addEventListener('click', exportCsv);
+    document.getElementById('btnExportBackup').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'optikokur_yedek_v2.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast('Tüm sınıflar, öğrenciler ve sınavlar yedeklendi.');
+    });
+    document.getElementById('fileImportBackup').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (parsed && Array.isArray(parsed.classes) && parsed.classes.length > 0) {
+            state = parsed.version === 2 ? parsed : migrateV1ToV2(parsed);
+            saveState();
+            renderAll();
+            showToast('Yedek başarıyla geri yüklendi.');
+          } else {
+            showToast('Geçersiz yedek dosyası.', true);
+          }
+        } catch (err) {
+          showToast('Yedek dosyası okunamadı.', true);
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    document.getElementById('btnCloseDetailModal').addEventListener('click', () => {
+      const m = document.getElementById('detailModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    });
+
+    document.getElementById('printLayoutSelect').addEventListener('change', renderPrintTab);
+    document.getElementById('btnPrintForm').addEventListener('click', () => window.print());
+
+    // Initial Render
+    renderAll();
+  })();
+  </script>
+</body>
+</html>
